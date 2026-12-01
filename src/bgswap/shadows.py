@@ -6,8 +6,11 @@ Idea: a shadow is blocked light, so it *multiplies* the background.
 3. Keep only shadow regions that touch or are near the subject.
 
 Method "ratio" (A) uses only that. Method "model" (B) multiplies it by a
-shadow-detection model's probability map (see shadow_probability).
+shadow probability map from CLIPSeg prompted with "a shadow": the model says
+*where* the shadow is, the ratio says *how dark* it is.
 """
+import functools
+
 import cv2
 import numpy as np
 
@@ -32,6 +35,13 @@ _TERMS = [(i, j) for i in range(POLY_DEGREE + 1) for j in range(POLY_DEGREE + 1 
 # Ring around the subject's edge (fraction of the image diagonal) where pixels mix
 # subject and background, so the ratio is unreliable there. Filled from outside.
 EDGE_BAND = 0.004
+
+# Method B: CLIPSeg (Apache-2.0), an open-vocabulary segmenter, prompted for shadows.
+# Dedicated shadow detectors (SILT, SDDNet) have no licence and Drive/Baidu-only weights.
+SHADOW_MODEL = "CIDAS/clipseg-rd64-refined"
+SHADOW_PROMPT = "a shadow"
+# CLIPSeg probability -> gate: below PROB_LOW is "not shadow", above PROB_HIGH fully trusted.
+PROB_LOW, PROB_HIGH = 0.1, 0.4
 
 
 def _luminance(rgb: np.ndarray) -> np.ndarray:
@@ -125,22 +135,54 @@ def _fill_edge_band(shadow: np.ndarray, alpha: np.ndarray) -> np.ndarray:
     return np.where(band, fill, shadow).astype(np.float32)
 
 
+@functools.cache
+def _clipseg(device: str):
+    from transformers import CLIPSegForImageSegmentation, CLIPSegProcessor
+
+    processor = CLIPSegProcessor.from_pretrained(SHADOW_MODEL)
+    model = CLIPSegForImageSegmentation.from_pretrained(SHADOW_MODEL).to(device).eval()
+    return processor, model
+
+
+def shadow_probability(rgb: np.ndarray, device: str) -> np.ndarray:
+    """CLIPSeg's probability (HxW, 0..1) that each pixel is a shadow."""
+    import torch
+    from PIL import Image
+
+    processor, model = _clipseg(device)
+    img = Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8))
+    inputs = processor(text=[SHADOW_PROMPT], images=[img], return_tensors="pt").to(device)
+    with torch.no_grad():
+        prob = torch.sigmoid(model(**inputs).logits).reshape(352, 352).float().cpu().numpy()
+    # CLIPSeg's map shows its 16 px patch grid; smooth it so the gate has no blocky edges.
+    prob = cv2.GaussianBlur(prob, (0, 0), 6)
+    h, w = rgb.shape[:2]
+    return cv2.resize(prob, (w, h), interpolation=cv2.INTER_LINEAR)
+
+
 def compute_shadow(rgb, alpha, method: str, device: str = "cpu") -> tuple[np.ndarray | None, list[str]]:
     """Shadow strength map (HxW, 0..1) for the background, or None with a reason."""
-    if method == "model":
-        raise NotImplementedError("shadow model not available")
-    if method != "ratio":
+    if method not in ("ratio", "model"):
         raise ValueError(f"unknown shadow method {method!r}")
 
     B, residual, bg_fraction = fit_background(rgb, alpha)
     if bg_fraction < MIN_BG_FRACTION:
         return None, [f"too little background for shadows ({bg_fraction:.0%}); shadows skipped"]
-    if residual > MAX_RESIDUAL:
-        return None, [f"background not plain enough for shadows (residual {residual:.3f}); shadows skipped"]
 
-    ratio = _luminance(rgb) / _luminance(B)
-    shadow = _fill_edge_band(np.clip(1 - ratio, 0, 1), alpha) * (1 - alpha)
+    warnings = []
+    darkening = np.clip(1 - _luminance(rgb) / _luminance(B), 0, 1)
+    if method == "ratio":
+        if residual > MAX_RESIDUAL:
+            return None, [f"background not plain enough for shadows (residual {residual:.3f}); shadows skipped"]
+    else:
+        # B exists for harder backgrounds, so a busy one only warns.
+        if residual > MAX_RESIDUAL:
+            warnings.append(f"background not plain (residual {residual:.3f}); relying on the shadow model")
+        gate = np.clip((shadow_probability(rgb, device) - PROB_LOW) / (PROB_HIGH - PROB_LOW), 0, 1)
+        darkening = darkening * gate
+
+    shadow = _fill_edge_band(darkening, alpha) * (1 - alpha)
     shadow[shadow < NOISE_FLOOR] = 0
     shadow = near_subject(shadow, alpha)
     shadow = cv2.GaussianBlur(shadow.astype(np.float32), (0, 0), 2)
-    return shadow.astype(np.float32), []
+    return shadow.astype(np.float32), warnings

@@ -63,11 +63,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"wrote {dst}")
             continue
 
-        try:
-            res = change_background(image, args.color, args.model, args.shadows, args.shadow_strength, args.device)
-        except NotImplementedError as e:
-            print(f"error: {e}", file=sys.stderr)
-            return 2
+        res = change_background(image, args.color, args.model, args.shadows, args.shadow_strength, args.device)
         for w in notes + res.info["warnings"]:
             print(f"warning: {src.name}: {w}", file=sys.stderr)
 

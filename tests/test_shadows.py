@@ -96,3 +96,39 @@ def test_no_halo_at_soft_edges():
     shadow, _ = compute_shadow(rgb, alpha, "ratio")
     top_ring = shadow[52:60, 110:150]  # just above the subject, far from its shadow E
     assert top_ring.mean() < 0.02
+
+
+# --- method B ("model"): the shadow model says where, the ratio says how dark ---
+
+def _fake_probability(monkeypatch, mask):
+    import bgswap.shadows as S
+
+    monkeypatch.setattr(S, "shadow_probability", lambda rgb, device: mask.astype(np.float32))
+
+
+def test_model_method_follows_probability(monkeypatch):
+    rgb, alpha, _ = make_scene()
+    subject, ellipse, far = _masks()
+    _fake_probability(monkeypatch, ellipse)  # the model only believes E is a shadow
+    shadow, _ = compute_shadow(rgb, alpha, "model")
+    near_e = cv2.dilate(ellipse.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)
+    assert shadow[ellipse].mean() > 0.3
+    assert shadow[~subject & ~near_e].mean() < 0.02
+
+
+def test_model_method_ignores_dark_non_shadow(monkeypatch):
+    """A dark object next to the subject (like spilled powder) is not a shadow if the model says so."""
+    rgb, alpha, _ = make_scene()
+    _, ellipse, _ = _masks()
+    _fake_probability(monkeypatch, np.zeros_like(alpha))  # model sees no shadow at all
+    shadow, _ = compute_shadow(rgb, alpha, "model")
+    assert shadow[ellipse].mean() < 0.02
+
+
+def test_model_method_busy_background_warns_but_runs(monkeypatch):
+    rgb, alpha, _ = make_scene(noise=0.3)
+    _, ellipse, _ = _masks()
+    _fake_probability(monkeypatch, ellipse)
+    shadow, warnings = compute_shadow(rgb, alpha, "model")
+    assert shadow is not None
+    assert any("not plain" in w for w in warnings)

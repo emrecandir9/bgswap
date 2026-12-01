@@ -9,3 +9,5 @@ A running log, newest at the bottom.
 
 ## Building (Claude Code, Opus)
 - Claude writes the code task by task from the plan, tests first. I approve every commit.
+- Claude also checked licences before adding anything. Shadow method B was planned around SILT or SDDNet, but both repos have no licence and host weights only on Google Drive / Baidu, so Claude proposed CLIPSeg (Apache-2.0) prompted with "a shadow" as the model, tested it in a throwaway spike first, then built it with tests.
+- Claude looked at every result image itself (contact sheets) and changed the method when results were wrong: a dark halo around subjects, a background fit too stiff for studio vignettes, and blocky edges from CLIPSeg. Each change is in the commit history.
