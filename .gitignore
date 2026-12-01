@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# Outputs and caches
+out/
+*_bg.png
+*_compare.png
+.ipynb_checkpoints/
+
+# Model weights (downloaded at runtime)
+weights/
+*.pth
+*.onnx
+*.safetensors
+
+# macOS
+.DS_Store
