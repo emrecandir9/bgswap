@@ -26,6 +26,9 @@ MAX_RESIDUAL = 0.04
 POLY_DEGREE = 3
 # Below this share of background pixels, there is too little to fit.
 MIN_BG_FRACTION = 0.10
+# Backdrops darker than this (mean brightness 0..1) are skipped: shadow / backdrop is noise there.
+# Real shadow scenes in samples/ start at 0.20; the black-backdrop photo is 0.004.
+MIN_BG_LUM = 0.1
 # A shadow region is kept if it comes within this fraction of the subject's
 # bounding-box diagonal from the subject.
 NEAR_FACTOR = 0.5
@@ -168,6 +171,9 @@ def compute_shadow(rgb, alpha, method: str, device: str = "cpu") -> tuple[np.nda
     B, residual, bg_fraction = fit_background(rgb, alpha)
     if bg_fraction < MIN_BG_FRACTION:
         return None, [f"too little background for shadows ({bg_fraction:.0%}); shadows skipped"]
+    bg_lum = float(_luminance(B)[alpha < ALPHA_BG].mean())
+    if bg_lum < MIN_BG_LUM:
+        return None, [f"background too dark for shadows (brightness {bg_lum:.2f}); shadows skipped"]
 
     warnings = []
     darkening = np.clip(1 - _luminance(rgb) / _luminance(B), 0, 1)

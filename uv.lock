@@ -169,7 +169,7 @@ requires-dist = [
     { name = "numpy" },
     { name = "onnxruntime", specifier = ">=1.32.0" },
     { name = "opencv-python-headless" },
-    { name = "pillow" },
+    { name = "pillow", specifier = ">=10.1" },
     { name = "rembg", specifier = ">=2.0.88" },
     { name = "timm", specifier = ">=1.0.31" },
     { name = "torch", specifier = ">=2.15.0" },

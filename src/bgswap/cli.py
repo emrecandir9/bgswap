@@ -3,7 +3,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from PIL import UnidentifiedImageError
+from PIL import Image, UnidentifiedImageError
 
 from .compare import compare
 from .core import change_background, load_image, parse_color
@@ -18,17 +18,24 @@ def _colour(s: str) -> str:
     return s
 
 
+def _strength(s: str) -> float:
+    v = float(s)
+    if not 0 <= v <= 1:
+        raise argparse.ArgumentTypeError(f"must be between 0 and 1, got {s}")
+    return v
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="bgswap", description="Put a person or product on a flat colour background.")
     p.add_argument("inputs", nargs="+", type=Path, help="image file(s)")
     p.add_argument("-c", "--color", required=True, type=_colour, help="background colour, e.g. '#1e90ff' or 'fff'")
-    p.add_argument("-m", "--model", default="birefnet", help=f"segmentation model: {', '.join(MODELS)} (default: birefnet)")
+    p.add_argument("-m", "--model", default="birefnet", choices=list(MODELS), metavar="MODEL", help=f"segmentation model: {', '.join(MODELS)} (default: birefnet)")
     p.add_argument("--shadows", default="none", choices=["none", "ratio", "model"], help="keep the subject's shadow (default: none)")
-    p.add_argument("--shadow-strength", type=float, default=1.0, help="0..1, how much of the shadow to keep (default: 1)")
+    p.add_argument("--shadow-strength", type=_strength, default=1.0, help="0..1, how much of the shadow to keep (default: 1)")
     p.add_argument("--compare", action="store_true", help="run every model and write one side-by-side grid")
     p.add_argument("--models", help="comma-separated models for --compare (default: all)")
-    p.add_argument("--device", default="auto", help="auto, cuda, mps or cpu (default: auto)")
-    p.add_argument("-o", "--output", help="output file (one input) or folder")
+    p.add_argument("--device", default="auto", choices=["auto", "cuda", "mps", "cpu"], help="auto, cuda, mps or cpu (default: auto)")
+    p.add_argument("-o", "--output", help="output file (one input) or folder; a path without an extension is a folder")
     return p
 
 
@@ -37,13 +44,21 @@ def _output_path(src: Path, output: str | None, many: bool, suffix: str) -> Path
     if output is None:
         return src.with_name(name)
     out = Path(output)
-    if many or output.endswith(("/", "\\")) or out.is_dir():
+    if many or output.endswith(("/", "\\")) or out.is_dir() or not out.suffix:
         return out / name
     return out
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args = parser.parse_args(argv)
+    names = [n.strip() for n in args.models.split(",")] if args.models else None
+    for n in names or []:
+        if n not in MODELS:
+            parser.error(f"unknown model {n!r} in --models; choose from {', '.join(MODELS)}")
+    suffix = Path(args.output).suffix.lower() if args.output else ""
+    if suffix and suffix not in Image.registered_extensions():
+        parser.error(f"unknown output extension {suffix!r}; use .png or .jpg")
     many = len(args.inputs) > 1
     code = 0
     for src in args.inputs:
@@ -55,7 +70,6 @@ def main(argv: list[str] | None = None) -> int:
             continue
 
         if args.compare:
-            names = args.models.split(",") if args.models else None
             grid = compare(image, args.color, args.shadows, args.shadow_strength, args.device, names)
             dst = _output_path(src, args.output, many, "_compare")
             dst.parent.mkdir(parents=True, exist_ok=True)

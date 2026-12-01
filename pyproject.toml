@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "numpy",
-    "pillow",
+    "pillow>=10.1",  # ImageFont.load_default(size=...)
     "opencv-python-headless",
     "torch>=2.15.0",
     "torchvision>=0.29.2",

@@ -101,3 +101,51 @@ def test_cli_not_an_image(fake_model, tmp_path, capsys):
     bad.write_text("hello")
     assert main([str(bad), "-c", "#1e90ff", "-m", "fake"]) == 1
     assert "cannot open" in capsys.readouterr().err
+
+
+def test_shadow_strength_out_of_range(fake_model):
+    with pytest.raises(ValueError, match="shadow_strength"):
+        change_background(_img(), "#1e90ff", model="fake", shadows="ratio", shadow_strength=2.0)
+
+
+def test_cli_shadow_strength_out_of_range(tmp_path, capsys):
+    with pytest.raises(SystemExit) as e:
+        main([str(_save(tmp_path)), "-c", "#fff", "--shadow-strength", "2"])
+    assert e.value.code == 2
+
+
+def test_pil_input_gets_same_loading(fake_model):
+    res = change_background(Image.new("RGBA", (20, 20), (255, 0, 0, 128)), "#1e90ff", model="fake")
+    assert any("transparency" in w for w in res.info["warnings"])
+
+
+def test_no_subject_skips_shadows(empty_model, monkeypatch):
+    import bgswap.shadows as S
+
+    monkeypatch.setattr(S, "compute_shadow", lambda *a, **k: pytest.fail("shadows computed with no subject"))
+    res = change_background(_img(), "#1e90ff", model="empty", shadows="model")
+    assert res.shadow is None
+
+
+def test_cli_output_without_suffix_is_a_folder(fake_model, tmp_path):
+    p = _save(tmp_path)
+    assert main([str(p), "-c", "#fff", "-m", "fake", "-o", str(tmp_path / "results")]) == 0
+    assert (tmp_path / "results" / "x_bg.png").exists()
+
+
+def test_cli_unknown_output_extension(tmp_path):
+    with pytest.raises(SystemExit) as e:
+        main([str(_save(tmp_path)), "-c", "#fff", "-o", str(tmp_path / "r.foo")])
+    assert e.value.code == 2
+
+
+@pytest.mark.parametrize("flags", [["-m", "biref"], ["--device", "gpu"], ["--compare", "--models", "fake,nope"]])
+def test_cli_bad_choice_exits_before_running(fake_model, tmp_path, flags):
+    with pytest.raises(SystemExit) as e:
+        main([str(_save(tmp_path)), "-c", "#fff", *flags])
+    assert e.value.code == 2
+
+
+def test_cli_models_list_allows_spaces(fake_model, tmp_path):
+    p = _save(tmp_path)
+    assert main([str(p), "-c", "#fff", "--compare", "--models", "fake, fake"]) == 0

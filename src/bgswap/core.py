@@ -26,11 +26,11 @@ def parse_color(s: str) -> tuple[int, int, int]:
     return tuple(int(h[i : i + 2], 16) for i in (0, 2, 4))
 
 
-def load_image(path) -> tuple[Image.Image, list[str]]:
-    """Open an image as RGB with EXIF rotation applied. Returns (image, notes)."""
+def load_image(image) -> tuple[Image.Image, list[str]]:
+    """Open a path (or take a PIL image) as RGB with EXIF rotation applied. Returns (image, notes)."""
     notes = []
-    img = ImageOps.exif_transpose(Image.open(path))
-    if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+    img = ImageOps.exif_transpose(image if isinstance(image, Image.Image) else Image.open(image))
+    if img.mode in ("RGBA", "LA", "PA") or "transparency" in img.info:
         rgba = img.convert("RGBA")
         white = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
         img = Image.alpha_composite(white, rgba)
@@ -86,22 +86,22 @@ def change_background(
     from .models import get_device, get_model
 
     rgb_color = parse_color(color)
-    warnings = []
-    if isinstance(image, (str, Path)):
-        image, warnings = load_image(image)
-    image = image.convert("RGB")
+    if not 0 <= shadow_strength <= 1:
+        raise ValueError(f"shadow_strength must be between 0 and 1, got {shadow_strength}")
+    image, warnings = load_image(image)
 
     device = get_device(device)
     predict = get_model(model, device)  # loading is not timed
     start = time.perf_counter()
     alpha = predict(image)
     seconds = time.perf_counter() - start
-    if alpha.max() < 0.05:
+    found = alpha.max() >= 0.05
+    if not found:
         warnings.append("no subject found")
 
     rgb = np.asarray(image, np.float32) / 255
     shadow = None
-    if shadows != "none":
+    if shadows != "none" and found:
         from .shadows import compute_shadow
 
         shadow, shadow_warnings = compute_shadow(rgb, alpha, shadows, device)
@@ -109,6 +109,6 @@ def change_background(
 
     fg = estimate_foreground(rgb, alpha)
     out = composite(fg, alpha, rgb_color, shadow, shadow_strength)
-    out_img = Image.fromarray((out * 255 + 0.5).astype(np.uint8))
+    out_img = Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8))
     info = {"model": model, "device": device, "seconds": round(seconds, 3), "warnings": warnings}
     return Result(out_img, alpha, shadow, info)

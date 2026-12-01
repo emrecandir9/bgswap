@@ -130,5 +130,16 @@ def test_model_method_busy_background_warns_but_runs(monkeypatch):
     _, ellipse, _ = _masks()
     _fake_probability(monkeypatch, ellipse)
     shadow, warnings = compute_shadow(rgb, alpha, "model")
-    assert shadow is not None
+    assert shadow[ellipse].mean() > 0.1
     assert any("not plain" in w for w in warnings)
+
+
+def test_dark_backdrop_skips(monkeypatch):
+    """On a black backdrop the ratio is noise: 0 / 0. Skip rather than paint the background black."""
+    _fake_probability(monkeypatch, np.ones((H, W)))
+    rgb, alpha, _ = make_scene()
+    rgb[alpha == 0] = 0.0
+    for method in ("ratio", "model"):
+        shadow, warnings = compute_shadow(rgb, alpha, method)
+        assert shadow is None
+        assert any("too dark" in w for w in warnings)

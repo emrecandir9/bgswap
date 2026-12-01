@@ -94,3 +94,15 @@ def test_estimate_foreground_keeps_solid_pixels():
     assert fg.shape == rgb.shape and fg.dtype == np.float32
     assert fg.min() >= 0 and fg.max() <= 1
     np.testing.assert_allclose(fg[20:40, 20:40], rgb[20:40, 20:40], atol=1e-3)
+
+
+def test_estimate_foreground_removes_old_background_from_edges():
+    """A half-transparent edge pixel mixes red subject with grey backdrop; the estimate should be redder."""
+    red, grey = np.array([0.9, 0.1, 0.1]), np.array([0.5, 0.5, 0.5])
+    alpha = np.zeros((64, 64), np.float32)
+    alpha[:, :32] = 1.0
+    alpha[:, 32] = 0.5
+    rgb = np.where(alpha[..., None] == 1.0, red, grey).astype(np.float32)
+    rgb[:, 32] = 0.5 * red + 0.5 * grey
+    fg = estimate_foreground(rgb, alpha)
+    assert np.abs(fg[:, 32] - red).max() < 0.05
