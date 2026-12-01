@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw
 
 from bgswap.models import get_device, get_model
 
-MODEL_NAMES = ["birefnet"]
+MODEL_NAMES = ["birefnet", "birefnet-matting", "ben2", "inspyrenet", "isnet"]
 
 
 def _circle_image():

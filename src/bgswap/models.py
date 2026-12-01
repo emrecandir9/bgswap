@@ -61,9 +61,55 @@ def _birefnet(repo: str):
     return load
 
 
+def _ben2(device: str) -> Predictor:
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # BEN2 warns about CUDA autocast on import
+        from ben2 import BEN_Base
+    model = BEN_Base.from_pretrained("PramaLLC/BEN2").to(device).eval()
+
+    def predict(img: Image.Image) -> np.ndarray:
+        rgba = model.inference(img.convert("RGB"))  # returns the image with alpha attached
+        return _resize_alpha(np.asarray(rgba.getchannel("A"), np.float32) / 255, img.size)
+
+    return predict
+
+
+def _inspyrenet(device: str) -> Predictor:
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # "Failed to import flet" (its optional GUI)
+        from transparent_background import Remover
+
+    remover = Remover(mode="base", device=device)
+
+    def predict(img: Image.Image) -> np.ndarray:
+        mask = remover.process(img.convert("RGB"), type="map")  # greyscale saliency map
+        return _resize_alpha(np.asarray(mask.convert("L"), np.float32) / 255, img.size)
+
+    return predict
+
+
+def _isnet(device: str) -> Predictor:
+    import rembg  # ONNX runtime; picks its own CPU/GPU provider
+
+    session = rembg.new_session("isnet-general-use")
+
+    def predict(img: Image.Image) -> np.ndarray:
+        mask = rembg.remove(img.convert("RGB"), session=session, only_mask=True)
+        return _resize_alpha(np.asarray(mask, np.float32) / 255, img.size)
+
+    return predict
+
+
 MODELS: dict[str, Callable[[str], Predictor]] = {
     "birefnet": _birefnet("ZhengPeng7/BiRefNet"),
     "birefnet-matting": _birefnet("ZhengPeng7/BiRefNet-matting"),
+    "ben2": _ben2,
+    "inspyrenet": _inspyrenet,
+    "isnet": _isnet,
 }
 
 

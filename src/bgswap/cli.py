@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PIL import UnidentifiedImageError
 
+from .compare import compare
 from .core import change_background, load_image, parse_color
 from .models import MODELS
 
@@ -25,6 +26,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--shadows", default="none", choices=["none", "ratio", "model"], help="keep the subject's shadow (default: none)")
     p.add_argument("--shadow-strength", type=float, default=1.0, help="0..1, how much of the shadow to keep (default: 1)")
     p.add_argument("--compare", action="store_true", help="run every model and write one side-by-side grid")
+    p.add_argument("--models", help="comma-separated models for --compare (default: all)")
     p.add_argument("--device", default="auto", help="auto, cuda, mps or cpu (default: auto)")
     p.add_argument("-o", "--output", help="output file (one input) or folder")
     return p
@@ -42,10 +44,6 @@ def _output_path(src: Path, output: str | None, many: bool, suffix: str) -> Path
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    if args.compare:
-        print("error: --compare is not implemented yet", file=sys.stderr)
-        return 2
-
     many = len(args.inputs) > 1
     code = 0
     for src in args.inputs:
@@ -54,6 +52,15 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, UnidentifiedImageError):
             print(f"error: cannot open {src}", file=sys.stderr)
             code = 1
+            continue
+
+        if args.compare:
+            names = args.models.split(",") if args.models else None
+            grid = compare(image, args.color, args.shadows, args.shadow_strength, args.device, names)
+            dst = _output_path(src, args.output, many, "_compare")
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            grid.save(dst)
+            print(f"wrote {dst}")
             continue
 
         try:
