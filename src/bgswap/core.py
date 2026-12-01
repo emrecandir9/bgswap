@@ -4,6 +4,9 @@ Images move between functions as float32 numpy arrays in [0, 1]:
 rgb is HxWx3, alpha and shadow are HxW.
 """
 import re
+import time
+from dataclasses import dataclass
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -61,3 +64,48 @@ def composite(fg, alpha, color, shadow=None, strength: float = 1.0) -> np.ndarra
         bg = bg * (1 - strength * shadow)[..., None]
     a = alpha[..., None]
     return (a * fg + (1 - a) * bg).astype(np.float32)
+
+
+@dataclass
+class Result:
+    image: Image.Image          # final picture
+    alpha: np.ndarray           # HxW subject mask in [0, 1]
+    shadow: np.ndarray | None   # HxW shadow strength in [0, 1], or None
+    info: dict                  # model, device, seconds, warnings
+
+
+def change_background(
+    image: Image.Image | str | Path,
+    color: str,
+    model: str = "birefnet",
+    shadows: str = "none",
+    shadow_strength: float = 1.0,
+    device: str = "auto",
+) -> Result:
+    """Put the subject of `image` on a flat `color` background."""
+    from .models import get_device, get_model
+
+    rgb_color = parse_color(color)
+    warnings = []
+    if isinstance(image, (str, Path)):
+        image, warnings = load_image(image)
+    image = image.convert("RGB")
+
+    device = get_device(device)
+    predict = get_model(model, device)  # loading is not timed
+    start = time.perf_counter()
+    alpha = predict(image)
+    seconds = time.perf_counter() - start
+    if alpha.max() < 0.05:
+        warnings.append("no subject found")
+
+    rgb = np.asarray(image, np.float32) / 255
+    shadow = None
+    if shadows != "none":
+        raise NotImplementedError(f"shadows={shadows!r} is not implemented yet")
+
+    fg = estimate_foreground(rgb, alpha)
+    out = composite(fg, alpha, rgb_color, shadow, shadow_strength)
+    out_img = Image.fromarray((out * 255 + 0.5).astype(np.uint8))
+    info = {"model": model, "device": device, "seconds": round(seconds, 3), "warnings": warnings}
+    return Result(out_img, alpha, shadow, info)

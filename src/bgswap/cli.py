@@ -1,0 +1,72 @@
+"""Command line: uv run bgswap photo.jpg --color "#1e90ff" [options]"""
+import argparse
+import sys
+from pathlib import Path
+
+from PIL import UnidentifiedImageError
+
+from .core import change_background, load_image, parse_color
+from .models import MODELS
+
+
+def _colour(s: str) -> str:
+    try:
+        parse_color(s)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e))
+    return s
+
+
+def _parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="bgswap", description="Put a person or product on a flat colour background.")
+    p.add_argument("inputs", nargs="+", type=Path, help="image file(s)")
+    p.add_argument("-c", "--color", required=True, type=_colour, help="background colour, e.g. '#1e90ff' or 'fff'")
+    p.add_argument("-m", "--model", default="birefnet", help=f"segmentation model: {', '.join(MODELS)} (default: birefnet)")
+    p.add_argument("--shadows", default="none", choices=["none", "ratio", "model"], help="keep the subject's shadow (default: none)")
+    p.add_argument("--shadow-strength", type=float, default=1.0, help="0..1, how much of the shadow to keep (default: 1)")
+    p.add_argument("--compare", action="store_true", help="run every model and write one side-by-side grid")
+    p.add_argument("--device", default="auto", help="auto, cuda, mps or cpu (default: auto)")
+    p.add_argument("-o", "--output", help="output file (one input) or folder")
+    return p
+
+
+def _output_path(src: Path, output: str | None, many: bool, suffix: str) -> Path:
+    name = f"{src.stem}{suffix}.png"
+    if output is None:
+        return src.with_name(name)
+    out = Path(output)
+    if many or output.endswith(("/", "\\")) or out.is_dir():
+        return out / name
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    if args.compare:
+        print("error: --compare is not implemented yet", file=sys.stderr)
+        return 2
+
+    many = len(args.inputs) > 1
+    code = 0
+    for src in args.inputs:
+        try:
+            image, notes = load_image(src)
+        except (OSError, UnidentifiedImageError):
+            print(f"error: cannot open {src}", file=sys.stderr)
+            code = 1
+            continue
+
+        res = change_background(image, args.color, args.model, args.shadows, args.shadow_strength, args.device)
+        for w in notes + res.info["warnings"]:
+            print(f"warning: {src.name}: {w}", file=sys.stderr)
+
+        dst = _output_path(src, args.output, many, "_bg")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        res.image.save(dst)  # PIL picks PNG or JPEG from the extension
+        i = res.info
+        print(f"wrote {dst} ({i['model']}, {i['device']}, {i['seconds']}s)")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

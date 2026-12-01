@@ -1,0 +1,74 @@
+"""Segmentation models.
+
+Each entry in MODELS is a loader: loader(device) -> predict.
+predict(PIL image) -> alpha, a float32 HxW array in [0, 1] at the image's size.
+To add a model, write a loader and add it to MODELS.
+Heavy libraries are imported inside the loaders, so only the chosen model is loaded.
+"""
+import functools
+import os
+from typing import Callable
+
+import numpy as np
+from PIL import Image
+
+# Let unsupported Apple-GPU ops fall back to CPU instead of crashing. Must be set before torch loads.
+os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
+
+Predictor = Callable[[Image.Image], np.ndarray]
+
+
+def get_device(name: str = "auto") -> str:
+    if name != "auto":
+        return name
+    import torch
+
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
+def _resize_alpha(alpha: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+    """Resize a float alpha map to size=(w, h) with bilinear interpolation."""
+    a = Image.fromarray(alpha.astype(np.float32), mode="F").resize(size, Image.BILINEAR)
+    return np.clip(np.asarray(a, np.float32), 0, 1)
+
+
+def _birefnet(repo: str):
+    def load(device: str) -> Predictor:
+        import torch
+        from torchvision import transforms
+        from transformers import AutoModelForImageSegmentation
+
+        model = AutoModelForImageSegmentation.from_pretrained(repo, trust_remote_code=True)
+        model.to(device).eval().float()
+        prep = transforms.Compose([
+            transforms.Resize((1024, 1024)),
+            transforms.ToTensor(),
+            transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+        ])
+
+        @torch.no_grad()
+        def predict(img: Image.Image) -> np.ndarray:
+            x = prep(img.convert("RGB")).unsqueeze(0).to(device)
+            pred = model(x)[-1].sigmoid()[0, 0].float().cpu().numpy()
+            return _resize_alpha(pred, img.size)
+
+        return predict
+
+    return load
+
+
+MODELS: dict[str, Callable[[str], Predictor]] = {
+    "birefnet": _birefnet("ZhengPeng7/BiRefNet"),
+    "birefnet-matting": _birefnet("ZhengPeng7/BiRefNet-matting"),
+}
+
+
+@functools.cache
+def get_model(name: str, device: str) -> Predictor:
+    if name not in MODELS:
+        raise ValueError(f"unknown model {name!r}; choose from {list(MODELS)}")
+    return MODELS[name](device)
