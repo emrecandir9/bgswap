@@ -20,6 +20,7 @@ ALPHA_BG = 0.05
 NOISE_FLOOR = 0.05
 # Background fit error (robust spread / mean brightness) above this = "not plain".
 # Tuned on samples/: plain studio backdrops score 0.001-0.030, the busy street 0.046.
+# Overlap: the wrinkled grey cloth behind hair_flyaway scores 0.048, so A skips it (B handles it).
 MAX_RESIDUAL = 0.04
 # Degree of the smooth background surface. 2 can't follow a studio vignette
 # (full-body sample: 0.064); 4 starts to bend into soft shadows. 3 is the compromise.

@@ -9,10 +9,10 @@ Give it a photo of a person or a product and a hex colour. It returns the same p
 You need [uv](https://docs.astral.sh/uv/). Then:
 
 ```bash
-uv run bgswap samples/shadow_hard_plantbox.jpg -c "#1e90ff" --shadows ratio
+uv run bgswap samples/shadow_bag_yellow.jpg -c "#1e90ff" --shadows ratio
 ```
 
-This writes `samples/shadow_hard_plantbox_bg.png`. The first run installs the dependencies and downloads the model weights, about 450 MB for BiRefNet. All five models plus the shadow model come to about 3 GB.
+This writes `samples/shadow_bag_yellow_bg.png`. The first run installs the dependencies (PyTorch and about 130 packages; on Linux with CUDA that is several GB) and downloads the model weights, about 450 MB for BiRefNet. All five models plus the shadow model come to about 3 GB.
 
 Tests:
 
@@ -79,9 +79,9 @@ I judged every output by eye: good, flawed or failed. I had no ground-truth mask
 
 | model | good / flawed / failed (15 images) | median seconds per image (M5) |
 |---|---|---|
-| birefnet (default) | 12 / 3 / 0 | 1.30 |
-| inspyrenet | 12 / 3 / 0 | 0.84 |
-| birefnet-matting | 11 / 3 / 1 | 1.33 |
+| birefnet (default) | 11 / 4 / 0 | 1.30 |
+| inspyrenet | 11 / 4 / 0 | 0.84 |
+| birefnet-matting | 10 / 4 / 1 | 1.33 |
 | ben2 | 10 / 5 / 0 | 1.11 |
 | isnet | 7 / 5 / 3 | 0.72 |
 
@@ -95,7 +95,7 @@ I judged every output by eye: good, flawed or failed. I had no ground-truth mask
 
 Shadows, on 11 photos with a shadow or a tricky background:
 
-- **A** worked on plain, light backdrops (plant box, bag, full-body studio shot). It correctly refused the busy street and the dark scenes.
+- **A** worked on plain, light backdrops: cleanly on the bag, with flaws on the plant box and the full-body studio shot (see below). It correctly refused the busy street and the dark scenes.
 - **B** also handled the wall-and-floor dress photo and the flyaway hair photo, which A skipped, and fixed the jar.
 
 ## Known failures
@@ -105,7 +105,9 @@ Shadows, on 11 photos with a shadow or a tricky background:
 - **Coloured shadows lose their colour.** Light through tinted glass casts colour, but both methods only keep the darkening, so the shadow comes out grey.
 - **Very faint shadows are dropped.** The small chair's soft shadow falls under the noise floor.
 - **"What is the subject?" depends on the model.** Spilled powder and a chair under a person are kept by some models and dropped by others. No flag lets the user choose yet.
-- **Hair against a busy background** gets method A skipped. Its plain-background score was 0.048, just over the 0.04 limit.
+- **The plain-background score does not fully separate plain from busy.** The flyaway-hair photo is a plain but wrinkled studio cloth, and it scores 0.048, above the 0.04 limit and above the busy street (0.046). So method A skips a backdrop it could have handled. Method B handles it.
+- **The plant box keeps part of another shadow.** Besides the pot's own shadow, both methods keep a patch of the window frame's shade in the lower right, with a speckled edge. One end of the patch lies within the "near the subject" distance, and the rule keeps whole connected patches. All five models also cut a notch where the pot's white rim meets the sunlit white wall.
+- **The full-body studio shot** gets slight extra darkening from the studio vignette with method A.
 
 ## Decisions
 
@@ -116,6 +118,7 @@ The full reasoning is in [docs/design.md](docs/design.md). The short version:
 - **Two shadow methods, both kept.** A has no model and is exact on plain backdrops. B costs a second model (about 0.6 GB) but handles the cases A gets wrong. Neither wins everywhere, so the user picks.
 - **Skip rather than guess.** When the background is too busy or too small, method A returns no shadow plus a warning, so you get a clean cut-out instead of a smear.
 - **Free stock photos only**, with credits, so the repo can be public.
+- **BiRefNet's model code is pinned.** It loads with `trust_remote_code`, which runs Python code from its Hugging Face repo, so [models.py](src/bgswap/models.py) pins the exact revision I tested. A change upstream can't break or alter the default model.
 
 Things that changed from the design during the build, each with a commit:
 
@@ -134,7 +137,7 @@ All of these are in [shadows.py](src/bgswap/shadows.py) and were set on the samp
 |---|---|---|
 | `ALPHA_BG` | 0.05 | alpha below this counts as background |
 | `NOISE_FLOOR` | 0.05 | darkening below 5% is dropped as noise |
-| `MAX_RESIDUAL` | 0.04 | busy-background limit for method A. Plain backdrops scored 0.001 to 0.030, the busy street 0.046 |
+| `MAX_RESIDUAL` | 0.04 | busy-background limit for method A. Most plain backdrops scored 0.001 to 0.030 and the busy street 0.046, but the wrinkled cloth behind the flyaway hair scored 0.048, so the limit sacrifices that photo |
 | `POLY_DEGREE` | 3 | degree of the backdrop fit |
 | `MIN_BG_FRACTION` | 0.10 | skip shadows if less than 10% of the image is background |
 | `MIN_BG_LUM` | 0.1 | skip shadows if the backdrop's mean brightness is below this. Shadow photos in `samples/` start at 0.20, the black-backdrop photo is 0.004 |
