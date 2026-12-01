@@ -1,0 +1,146 @@
+"""Keep the subject's shadow.
+
+Idea: a shadow is blocked light, so it *multiplies* the background.
+1. Estimate the clean, shadow-free background B with a smooth fit.
+2. shadow = 1 - (image brightness / B brightness), only outside the subject.
+3. Keep only shadow regions that touch or are near the subject.
+
+Method "ratio" (A) uses only that. Method "model" (B) multiplies it by a
+shadow-detection model's probability map (see shadow_probability).
+"""
+import cv2
+import numpy as np
+
+# Pixels with alpha below this count as background.
+ALPHA_BG = 0.05
+# Darkening below this is treated as noise (5%).
+NOISE_FLOOR = 0.05
+# Background fit error (robust spread / mean brightness) above this = "not plain".
+# Tuned on samples/: plain studio backdrops score 0.001-0.030, the busy street 0.046.
+MAX_RESIDUAL = 0.04
+# Degree of the smooth background surface. 2 can't follow a studio vignette
+# (full-body sample: 0.064); 4 starts to bend into soft shadows. 3 is the compromise.
+POLY_DEGREE = 3
+# Below this share of background pixels, there is too little to fit.
+MIN_BG_FRACTION = 0.10
+# A shadow region is kept if it comes within this fraction of the subject's
+# bounding-box diagonal from the subject.
+NEAR_FACTOR = 0.5
+
+_FIT_SIZE = 256  # the background fit runs on a copy this big (long side)
+_TERMS = [(i, j) for i in range(POLY_DEGREE + 1) for j in range(POLY_DEGREE + 1 - i)]
+# Ring around the subject's edge (fraction of the image diagonal) where pixels mix
+# subject and background, so the ratio is unreliable there. Filled from outside.
+EDGE_BAND = 0.004
+
+
+def _luminance(rgb: np.ndarray) -> np.ndarray:
+    return rgb[..., 0] * 0.299 + rgb[..., 1] * 0.587 + rgb[..., 2] * 0.114
+
+
+def _design(x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """Polynomial terms x^i * y^j with i + j <= POLY_DEGREE (x, y in [0, 1])."""
+    return np.stack([x**i * y**j for i, j in _TERMS], axis=-1)
+
+
+def fit_background(rgb: np.ndarray, alpha: np.ndarray) -> tuple[np.ndarray, float, float]:
+    """Smooth, shadow-free estimate of the background.
+
+    Returns (B, residual, bg_fraction): B is HxWx3 at full size, residual is how
+    badly a smooth surface explains the background (0 = perfectly plain), and
+    bg_fraction is the share of background pixels.
+    """
+    h, w = alpha.shape
+    scale = _FIT_SIZE / max(h, w)
+    sw, sh = max(1, round(w * scale)), max(1, round(h * scale))
+    small = cv2.resize(rgb, (sw, sh), interpolation=cv2.INTER_AREA)
+    small_a = cv2.resize(alpha, (sw, sh), interpolation=cv2.INTER_AREA)
+
+    # Background pixels, staying 2 px away from the subject's edge.
+    subject = cv2.dilate((small_a >= ALPHA_BG).astype(np.uint8), np.ones((5, 5), np.uint8))
+    bg = subject == 0
+    bg_fraction = float((alpha < ALPHA_BG).mean())
+
+    ys, xs = np.mgrid[0:sh, 0:sw]
+    X = _design(xs / max(sw - 1, 1), ys / max(sh - 1, 1))
+    lum = _luminance(small)
+
+    coef = np.zeros((len(_TERMS), 3), np.float32)
+    coef[0] = np.median(small[bg], axis=0) if bg.any() else 1.0
+    kept = bg
+    for _ in range(3):
+        if kept.sum() < len(_TERMS):
+            break
+        coef, *_ = np.linalg.lstsq(X[kept], small[kept], rcond=None)
+        fit_lum = _luminance(X @ coef)
+        # Pixels clearly darker than the fit are probably shadow: leave them out.
+        kept = bg & (lum >= fit_lum - 0.05)
+
+    # Residual: robust spread (median absolute deviation) of background minus fit,
+    # relative to brightness. Texture spreads every pixel; a shadow covering less
+    # than half the background barely moves a median.
+    fit_lum = _luminance(X @ coef)
+    if bg.any():
+        d = (lum - fit_lum)[bg]
+        residual = float(np.median(np.abs(d - np.median(d))) / max(fit_lum[bg].mean(), 1e-3))
+    else:
+        residual = 1.0
+
+    # Evaluate the polynomial at full resolution, one term at a time (no huge arrays).
+    x = np.linspace(0, 1, w, dtype=np.float32)[None, :]
+    y = np.linspace(0, 1, h, dtype=np.float32)[:, None]
+    B = np.zeros((h, w, 3), np.float32)
+    for (i, j), c in zip(_TERMS, coef.astype(np.float32)):
+        B += (x**i * y**j)[..., None] * c
+    return np.clip(B, 1e-3, 1).astype(np.float32), residual, bg_fraction
+
+
+def near_subject(shadow: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    """Keep only shadow regions that touch or come near the subject."""
+    subject = alpha >= 0.5
+    if not subject.any():
+        return np.zeros_like(shadow)
+    ys, xs = np.nonzero(subject)
+    limit = NEAR_FACTOR * np.hypot(ys.max() - ys.min(), xs.max() - xs.min())
+
+    regions = (shadow > NOISE_FLOOR).astype(np.uint8)
+    _, labels = cv2.connectedComponents(regions, connectivity=8)
+    dist = cv2.distanceTransform((~subject).astype(np.uint8), cv2.DIST_L2, 3)
+    keep = np.unique(labels[(dist <= limit) & (regions > 0)])
+    return shadow * np.isin(labels, keep[keep > 0])
+
+
+def _fill_edge_band(shadow: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    """Replace values on and near the subject (where pixels mix subject and background)
+    with a smooth fill from the trustworthy background just outside (normalised blur).
+    Keeps contact shadows under feet connected, without a dark ring around the subject."""
+    h, w = alpha.shape
+    r = max(3, round(EDGE_BAND * np.hypot(h, w)))
+    band = cv2.dilate((alpha >= ALPHA_BG).astype(np.uint8), np.ones((2 * r + 1, 2 * r + 1), np.uint8)) > 0
+    known = (~band).astype(np.float32)
+    sigma = 1.5 * r
+    num = cv2.GaussianBlur(shadow.astype(np.float32) * known, (0, 0), sigma)
+    den = cv2.GaussianBlur(known, (0, 0), sigma)
+    fill = np.where(den > 1e-3, num / np.maximum(den, 1e-3), 0)
+    return np.where(band, fill, shadow).astype(np.float32)
+
+
+def compute_shadow(rgb, alpha, method: str, device: str = "cpu") -> tuple[np.ndarray | None, list[str]]:
+    """Shadow strength map (HxW, 0..1) for the background, or None with a reason."""
+    if method == "model":
+        raise NotImplementedError("shadow model not available")
+    if method != "ratio":
+        raise ValueError(f"unknown shadow method {method!r}")
+
+    B, residual, bg_fraction = fit_background(rgb, alpha)
+    if bg_fraction < MIN_BG_FRACTION:
+        return None, [f"too little background for shadows ({bg_fraction:.0%}); shadows skipped"]
+    if residual > MAX_RESIDUAL:
+        return None, [f"background not plain enough for shadows (residual {residual:.3f}); shadows skipped"]
+
+    ratio = _luminance(rgb) / _luminance(B)
+    shadow = _fill_edge_band(np.clip(1 - ratio, 0, 1), alpha) * (1 - alpha)
+    shadow[shadow < NOISE_FLOOR] = 0
+    shadow = near_subject(shadow, alpha)
+    shadow = cv2.GaussianBlur(shadow.astype(np.float32), (0, 0), 2)
+    return shadow.astype(np.float32), []

@@ -91,6 +91,18 @@ def test_cli_missing_file_continues(fake_model, tmp_path, capsys):
     assert (tmp_path / "good_bg.png").exists()
 
 
+def test_shadows_ratio_returns_map(fake_model):
+    res = change_background(_img(), "#1e90ff", model="fake", shadows="ratio")
+    assert res.shadow is not None and res.shadow.shape == (48, 64)
+
+
+def test_cli_shadow_model_unavailable(fake_model, tmp_path, capsys):
+    p = _save(tmp_path)
+    assert main([str(p), "-c", "#1e90ff", "-m", "fake", "--shadows", "model"]) == 2
+    err = capsys.readouterr().err
+    assert "not available" in err and "Traceback" not in err
+
+
 def test_cli_not_an_image(fake_model, tmp_path, capsys):
     bad = tmp_path / "notes.txt"
     bad.write_text("hello")

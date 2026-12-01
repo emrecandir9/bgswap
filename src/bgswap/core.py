@@ -102,7 +102,10 @@ def change_background(
     rgb = np.asarray(image, np.float32) / 255
     shadow = None
     if shadows != "none":
-        raise NotImplementedError(f"shadows={shadows!r} is not implemented yet")
+        from .shadows import compute_shadow
+
+        shadow, shadow_warnings = compute_shadow(rgb, alpha, shadows, device)
+        warnings += shadow_warnings
 
     fg = estimate_foreground(rgb, alpha)
     out = composite(fg, alpha, rgb_color, shadow, shadow_strength)

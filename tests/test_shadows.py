@@ -1,0 +1,98 @@
+import cv2
+import numpy as np
+
+from bgswap.shadows import compute_shadow, fit_background
+
+H, W = 200, 300
+
+
+def _masks():
+    yy, xx = np.mgrid[0:H, 0:W]
+    subject = np.zeros((H, W), bool)
+    subject[60:140, 100:160] = True
+    # E: the subject's own shadow, touching the square's lower right
+    ellipse = (((yy - 135) / 12) ** 2 + ((xx - 200) / 40) ** 2 <= 1) & ~subject
+    # F: a shadow far from the subject (cast by something else)
+    far = np.zeros((H, W), bool)
+    far[10:30, 260:290] = True
+    return subject, ellipse, far
+
+
+def make_scene(noise=0.0, seed=0):
+    """Grey gradient background, dark square subject, its shadow E and an unrelated far shadow F."""
+    subject, ellipse, far = _masks()
+    bg = np.tile(np.linspace(0.6, 0.8, W, dtype=np.float32), (H, 1))
+    if noise:
+        bg = bg + np.random.default_rng(seed).uniform(-noise, noise, (H, W)).astype(np.float32)
+    img = bg.copy()
+    img[ellipse] *= 0.6
+    img[far] *= 0.5
+    img[subject] = 0.2
+    rgb = np.repeat(np.clip(img, 0, 1)[..., None], 3, axis=2)
+    alpha = subject.astype(np.float32)
+    return rgb, alpha, bg
+
+
+def test_ratio_finds_subject_shadow():
+    rgb, alpha, _ = make_scene()
+    shadow, _ = compute_shadow(rgb, alpha, "ratio")
+    _, ellipse, _ = _masks()
+    assert shadow[ellipse].mean() > 0.3
+
+
+def test_ratio_clean_elsewhere():
+    rgb, alpha, _ = make_scene()
+    shadow, _ = compute_shadow(rgb, alpha, "ratio")
+    subject, ellipse, far = _masks()
+    near_e = cv2.dilate(ellipse.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)
+    rest = ~subject & ~near_e & ~far
+    assert shadow[rest].mean() < 0.02
+
+
+def test_ratio_drops_far_shadow():
+    rgb, alpha, _ = make_scene()
+    shadow, _ = compute_shadow(rgb, alpha, "ratio")
+    _, _, far = _masks()
+    assert shadow[far].mean() < 0.02
+
+
+def test_fit_ignores_shadow():
+    rgb, alpha, bg = make_scene()
+    B, _, _ = fit_background(rgb, alpha)
+    _, ellipse, _ = _masks()
+    assert np.abs(B[..., 0][ellipse] - bg[ellipse]).max() < 0.05
+
+
+def test_busy_background_skips():
+    rgb, alpha, _ = make_scene(noise=0.3)
+    shadow, warnings = compute_shadow(rgb, alpha, "ratio")
+    assert shadow is None
+    assert any("not plain" in w for w in warnings)
+
+
+def test_subject_fills_frame_skips():
+    rgb, _, _ = make_scene()
+    alpha = np.ones((H, W), np.float32)
+    alpha[:10, :] = 0  # only 5% background
+    shadow, warnings = compute_shadow(rgb, alpha, "ratio")
+    assert shadow is None
+    assert any("too little background" in w for w in warnings)
+
+
+def test_large_image_shadow():
+    rgb, alpha, _ = make_scene()
+    big_rgb = cv2.resize(rgb, (4000, 3000), interpolation=cv2.INTER_NEAREST)
+    big_alpha = cv2.resize(alpha, (4000, 3000), interpolation=cv2.INTER_NEAREST)
+    shadow, _ = compute_shadow(big_rgb, big_alpha, "ratio")
+    assert shadow.shape == (3000, 4000)
+    assert shadow.dtype == np.float32
+
+
+def test_no_halo_at_soft_edges():
+    """The photo's subject edge is soft but the mask is tight (as with real models):
+    the mixed edge pixels must not become a dark 'shadow' ring around the subject."""
+    rgb, alpha, _ = make_scene()
+    rgb = cv2.GaussianBlur(rgb, (0, 0), 1.5)  # soft edge in the photo, mask stays sharp
+    shadow, _ = compute_shadow(rgb, alpha, "ratio")
+    top_ring = shadow[52:60, 110:150]  # just above the subject, far from its shadow E
+    assert top_ring.mean() < 0.02
