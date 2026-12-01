@@ -36,13 +36,13 @@ def _resize_alpha(alpha: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     return np.clip(np.asarray(a, np.float32), 0, 1)
 
 
-def _birefnet(repo: str):
+def _birefnet(repo: str, revision: str):
     def load(device: str) -> Predictor:
         import torch
         from torchvision import transforms
         from transformers import AutoModelForImageSegmentation
 
-        model = AutoModelForImageSegmentation.from_pretrained(repo, trust_remote_code=True)
+        model = AutoModelForImageSegmentation.from_pretrained(repo, revision=revision, trust_remote_code=True)
         model.to(device).eval().float()
         prep = transforms.Compose([
             transforms.Resize((1024, 1024)),
@@ -105,8 +105,9 @@ def _isnet(device: str) -> Predictor:
 
 
 MODELS: dict[str, Callable[[str], Predictor]] = {
-    "birefnet": _birefnet("ZhengPeng7/BiRefNet"),
-    "birefnet-matting": _birefnet("ZhengPeng7/BiRefNet-matting"),
+    # trust_remote_code runs the repo's Python code, so pin the revision that was tested.
+    "birefnet": _birefnet("ZhengPeng7/BiRefNet", "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4"),
+    "birefnet-matting": _birefnet("ZhengPeng7/BiRefNet-matting", "eccde0a8cbdce7ac5fecfeb06340fe7b949e85d9"),
     "ben2": _ben2,
     "inspyrenet": _inspyrenet,
     "isnet": _isnet,
