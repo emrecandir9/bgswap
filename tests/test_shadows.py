@@ -143,3 +143,20 @@ def test_dark_backdrop_skips(monkeypatch):
         shadow, warnings = compute_shadow(rgb, alpha, method)
         assert shadow is None
         assert any("too dark" in w for w in warnings)
+
+
+def test_faint_shadow_fades_without_a_step():
+    """A soft shadow edge must fade out in the output too. A hard cut at the noise floor turns the
+    fade into a visible step (the speckled edge on the plant box photo)."""
+    subject, _, _ = _masks()
+    img = np.full((H, W), 0.8, np.float32)
+    dark = np.zeros(W, np.float32)
+    dark[160:180] = 0.3                       # solid shadow next to the subject...
+    dark[180:280] = np.linspace(0.3, 0, 100)  # ...with a long soft edge (0.003 per pixel)
+    img[60:140] *= 1 - dark
+    img[subject] = 0.2
+    rgb = np.repeat(img[..., None], 3, axis=2)
+    shadow, _ = compute_shadow(rgb, subject.astype(np.float32), "ratio")
+    profile = shadow[80:120, 165:285].mean(axis=0)
+    assert profile.max() > 0.25
+    assert np.abs(np.diff(profile)).max() < 0.006  # hard cut: 0.011 (a step); the fade itself: 0.003

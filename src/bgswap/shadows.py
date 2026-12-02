@@ -18,6 +18,9 @@ import numpy as np
 ALPHA_BG = 0.05
 # Darkening below this is treated as noise (5%).
 NOISE_FLOOR = 0.05
+# Instead of cutting at NOISE_FLOOR (a visible step on soft shadow edges), darkening fades out
+# linearly from FADE_HIGH down to FADE_LOW, within FADE_WIDTH (fraction of the diagonal) of a kept region.
+FADE_LOW, FADE_HIGH, FADE_WIDTH = 0.02, 0.08, 0.02
 # Background fit error (robust spread / mean brightness) above this = "not plain".
 # Tuned on samples/: plain studio backdrops score 0.001-0.030, the busy street 0.046.
 # Overlap: the wrinkled grey cloth behind hair_flyaway scores 0.048, so A skips it (B handles it).
@@ -189,7 +192,11 @@ def compute_shadow(rgb, alpha, method: str, device: str = "cpu") -> tuple[np.nda
         darkening = darkening * gate
 
     shadow = _fill_edge_band(darkening, alpha) * (1 - alpha)
-    shadow[shadow < NOISE_FLOOR] = 0
-    shadow = near_subject(shadow, alpha)
+    # Which regions: those above the noise floor near the subject. How dark: a soft fade, not a cut.
+    regions = (near_subject(shadow, alpha) > 0).astype(np.uint8)
+    r = max(1, round(FADE_WIDTH * np.hypot(*alpha.shape)))
+    regions = cv2.dilate(regions, np.ones((2 * r + 1, 2 * r + 1), np.uint8)) > 0
+    faded = FADE_HIGH * np.clip((shadow - FADE_LOW) / (FADE_HIGH - FADE_LOW), 0, 1)
+    shadow = np.where(shadow >= FADE_HIGH, shadow, faded) * regions
     shadow = cv2.GaussianBlur(shadow.astype(np.float32), (0, 0), 2)
     return shadow.astype(np.float32), warnings
