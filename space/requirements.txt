@@ -1,0 +1,5 @@
+# Hugging Face Space on ZeroGPU, which supports PyTorch up to 2.13.
+torch==2.13.0
+torchvision==0.28.0
+bgswap @ git+https://github.com/emrecandir9/bgswap.git@e55d5a508d99703e61f4f6b16f0e2d608ab83c13
+ben2 @ git+https://github.com/PramaLLC/BEN2.git@2c99a5da477b5523585bfa5c893888a6e818a8f6

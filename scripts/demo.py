@@ -1,7 +1,11 @@
 """A one-page web demo: upload a photo, pick a colour, model and shadow method.
 
     uv run --group demo python scripts/demo.py     # then open http://127.0.0.1:7860
+
+The same file runs the Hugging Face Space (see space/README.md), where it is app.py and runs on
+ZeroGPU: a shared GPU that is attached only while a function decorated with @GPU runs.
 """
+import os
 import re
 from pathlib import Path
 
@@ -9,9 +13,23 @@ import gradio as gr
 
 from bgswap import change_background
 from bgswap.compare import compare
-from bgswap.models import MODELS
+from bgswap.models import MODELS, get_model
+from bgswap.shadows import _clipseg
 
-SAMPLES = Path(__file__).resolve().parents[1] / "samples"
+ON_SPACE = bool(os.environ.get("SPACE_ID"))
+if ON_SPACE:
+    import spaces
+
+    GPU = spaces.GPU
+    # ZeroGPU wants models placed on cuda at startup; the other models load on first use.
+    get_model("birefnet", "cuda")
+    _clipseg("cuda")
+else:
+    def GPU(**_):  # no-op off the Space
+        return lambda fn: fn
+
+HERE = Path(__file__).resolve().parent
+SAMPLES = HERE / "samples" if (HERE / "samples").is_dir() else HERE.parent / "samples"  # Space: next to app.py
 
 
 def _hex(color: str) -> str:
@@ -22,6 +40,12 @@ def _hex(color: str) -> str:
     return color
 
 
+def _gpu_seconds(image, color, model, shadows, strength, all_models):
+    """GPU time to reserve per call: comparing loads and runs all five models."""
+    return 180 if all_models else 60
+
+
+@GPU(duration=_gpu_seconds)
 def run(image, color, model, shadows, strength, all_models):
     if image is None:
         raise gr.Error("Upload an image first.")
