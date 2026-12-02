@@ -31,3 +31,14 @@ A running log, newest at the bottom.
   - A luminance-only background fit (faster): a refactor of working code, not a bug.
   - Duplicate file names in different folders overwriting each other, and `--compare` not printing warnings: minor, noted.
 - **Model note:** the planned review model (`gemini-4-argon-high`) is no longer offered by `agy`, so I picked Gemini 4 Neon XHigh. Its first two runs failed: a wrong model id, then a denied tool call in headless mode. The file contents were then put into the prompt.
+
+## Final review (a fresh Claude reviewer)
+- A separate Claude agent that hadn't seen the work reviewed the whole branch against the design and plan. Verdict: ready with fixes, no critical issues.
+- Fixed: the README described the flyaway-hair backdrop as "busy" when it is a plain wrinkled cloth that scores above the busy street. The plant box, the README's first example, keeps part of a window-frame shadow. BiRefNet's remote code wasn't pinned. Claude also spotted, by looking at the image, that every model cuts a notch in the pot rim, which the reviewer had missed. The ratings were lowered to match.
+- The seven minor findings were left on purpose as candidates for the live change in the interview.
+
+## Extra work I chose after the review
+- I asked Claude what would make the project stand out, then picked from its options: a measured mask benchmark, soft shadow edges, a small web demo, and private interview notes (not in the repo).
+- **Benchmark:** Claude found DIS5K and P3M-10K mirrors on Hugging Face that download without Google Drive, pinned their revisions, wrote the metrics test-first, and checked each model card for training overlap. That overlap is reported next to the numbers. Looking at the worst cases showed why BiRefNet-matting scores badly on objects.
+- **Soft shadow edges:** the first test was invalid, because its fade was so gentle that the backdrop fit absorbed it and no shadow was found. Claude rebuilt it on a realistic soft edge, measured the old step (0.011 per pixel against a natural fade of 0.003), then fixed the code. Before re-running the notebook, it compared old and new outputs on six real photos.
+- **Demo:** tested by calling the running server with Gradio's own client. That showed the results were served as lossy WebP, so they are now PNG.
