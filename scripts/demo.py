@@ -73,7 +73,11 @@ demo = gr.Interface(
     examples=[[str(SAMPLES / f), c, "birefnet", s, 1, False]
               for f, c, s in [("shadow_model_fullbody.jpg", "#d98383", "model"),
                               ("white_on_white_shirt.jpg", "#a68fd0", "ratio"),
-                              ("glass_colour_shadows.jpg", "#7fa8d6", "ratio")]],
+                              ("glass_colour_shadows.jpg", "#7fa8d6", "ratio"),
+                              ("shadow_bag_yellow.jpg", "#1e90ff", "ratio"),
+                              ("shadow_soft_jar_marble.jpg", "#1e90ff", "model"),
+                              ("hair_flyaway.jpg", "#1e90ff", "none"),
+                              ("glass_stripe_shadows.jpg", "#1e90ff", "none")]],
     title="bgswap",
     description="Put a person or product on a flat colour background, optionally keeping its shadow.",
     flagging_mode="never",
