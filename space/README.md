@@ -24,4 +24,4 @@ Code, tests, benchmark and write-up: https://github.com/emrecandir9/bgswap
 It contains only three things:
 - `app.py`, a copy of `scripts/demo.py` from the repo;
 - `requirements.txt`, which installs the `bgswap` package from GitHub at a fixed commit, with PyTorch 2.13 (the newest ZeroGPU supports);
-- `samples/`, four of the repo's stock photos used as examples (credits in the repo's `samples/CREDITS.md`).
+- `samples/`, three of the repo's stock photos used as examples (credits in the repo's `samples/CREDITS.md`).

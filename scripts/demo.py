@@ -70,9 +70,10 @@ demo = gr.Interface(
         gr.Checkbox(label="compare all models (slow)"),
     ],
     outputs=[gr.Image(type="pil", format="png", label="result"), gr.Textbox(label="info")],
-    examples=[[str(SAMPLES / f), "#1e90ff", "birefnet", s, 1, False]
-              for f, s in [("shadow_bag_yellow.jpg", "ratio"), ("shadow_soft_jar_marble.jpg", "model"),
-                           ("hair_flyaway.jpg", "none"), ("glass_stripe_shadows.jpg", "none")]],
+    examples=[[str(SAMPLES / f), c, "birefnet", s, 1, False]
+              for f, c, s in [("shadow_model_fullbody.jpg", "#d98383", "model"),
+                              ("white_on_white_shirt.jpg", "#a68fd0", "ratio"),
+                              ("glass_colour_shadows.jpg", "#7fa8d6", "ratio")]],
     title="bgswap",
     description="Put a person or product on a flat colour background, optionally keeping its shadow.",
     flagging_mode="never",
