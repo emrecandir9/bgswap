@@ -4,7 +4,9 @@ Give it a photo of a person or a product and a hex colour. It returns the same p
 
 A live demo runs at [huggingface.co/spaces/emrecandir9/bgswap](https://huggingface.co/spaces/emrecandir9/bgswap), with nothing to install. It uses Hugging Face's free shared GPU (ZeroGPU), so each visitor gets a few minutes of GPU time per day, at about a second per photo.
 
-![shadow methods on the jar photo](docs/images/shadows_jar.jpg)
+![three photos before and after: a bag keeping its floor shadow, a dress keeping its wall shadow, and flyaway hair](docs/images/hero.jpg)
+
+Original and result for three sample photos, each labelled with its flags. The bag keeps its floor shadow (method A), the dress keeps its wall and floor shadow (method B), and the flyaway hair keeps its fine strands.
 
 ## Run it
 
@@ -70,6 +72,10 @@ uv run --group demo python scripts/demo.py     # then open http://127.0.0.1:7860
 4. **Composite.** `background = colour × (1 − strength × shadow)`, then `out = alpha × foreground + (1 − alpha) × background`.
 
 There are two shadow methods. **A (`ratio`)** fits a smooth surface to the backdrop and needs no extra model. It is exact on plain, light backdrops and keeps no shadow, with a warning, when the backdrop is busy. **B (`model`)** also uses CLIPSeg, prompted with "a shadow", so dark objects are not mistaken for shadow, and it copes with darker or split backdrops. The details, tuned constants and per-photo results are in [docs/shadows.md](docs/shadows.md).
+
+On the jar photo below, method A keeps the spilled powder and the marble veins as a dark smudge, and method B keeps only the jar's cast shadow.
+
+![no shadow, method A and method B on the jar photo](docs/images/shadows_jar.jpg)
 
 ## Results
 
