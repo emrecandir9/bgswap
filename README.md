@@ -2,7 +2,7 @@
 
 Give it a photo of a person or a product and a hex colour. It returns the same photo on a flat background of that colour, and can keep the subject's shadow.
 
-**Try it in the browser, nothing to install:** [huggingface.co/spaces/emrecandir9/bgswap](https://huggingface.co/spaces/emrecandir9/bgswap). It runs on Hugging Face's free shared GPU (ZeroGPU), so each visitor gets a small daily allowance: a few minutes, about a second per photo.
+A live demo runs at [huggingface.co/spaces/emrecandir9/bgswap](https://huggingface.co/spaces/emrecandir9/bgswap), with nothing to install. It uses Hugging Face's free shared GPU (ZeroGPU), so each visitor gets a few minutes of GPU time per day, at about a second per photo.
 
 ![shadow methods on the jar photo](docs/images/shadows_jar.jpg)
 
@@ -73,7 +73,7 @@ res.image.save("out.png")       # also res.alpha, res.shadow, res.info (model, d
 
 A shadow is the floor or wall getting darker near the subject. So both methods measure how much darker each background pixel is than it would be without the shadow, and darken the new colour by the same amount.
 
-**Method A, ratio (`--shadows ratio`).** It fits a smooth surface (a degree-3 polynomial) to the background pixels to estimate the backdrop without the shadow. The fit skips pixels much darker than itself, so the shadow does not pull it down. Then `shadow = 1 − pixel / fitted backdrop`. Weak values fade out smoothly, and dark patches that are not near the subject are dropped. If the backdrop is not plain (a street, a room), the fit cannot describe it, and the method skips the shadow and prints a warning. It doesn't invent one. Both methods also skip very dark backdrops, where "how much darker" is just noise.
+**Method A, ratio (`--shadows ratio`).** It fits a smooth surface (a degree-3 polynomial) to the background pixels to estimate the backdrop without the shadow. The fit skips pixels much darker than itself, so the shadow does not pull it down. Then `shadow = 1 − pixel / fitted backdrop`. Weak values fade out smoothly, and dark patches that are not near the subject are dropped. If the backdrop is not plain (a street, a room), the fit cannot describe it, so the method keeps no shadow and prints a warning. Both methods also skip very dark backdrops, where "how much darker" is just noise.
 
 **Method B, model (`--shadows model`).** The same darkness map, multiplied by a shadow probability from [CLIPSeg](https://huggingface.co/CIDAS/clipseg-rd64-refined) prompted with "a shadow". This stops dark objects from being kept as shadow (the spilled powder in the jar photo above). It also works on darker or split backgrounds where method A gives up.
 
@@ -83,7 +83,7 @@ A shadow is the floor or wall getting darker near the subject. So both methods m
 
 The full results are in [notebooks/results.ipynb](notebooks/results.ipynb). It is saved with its outputs, so you can read it without running anything. It runs every model and both shadow methods on the 15 stock photos in [samples/](samples/CREDITS.md), each chosen for a hard case: hair, glass, sheer fabric, white on white, a dark scene, a busy street, and hard and soft shadows.
 
-I judged every output by eye: good, flawed or failed. That is a check on hard cases, not a measurement, so the [measured benchmark](#measured-benchmark) below scores the same models against ground-truth masks.
+I rated every output by eye as good, flawed or failed. Fifteen photos show how each model copes with hard cases but are too few to measure accuracy, so the [measured benchmark](#measured-benchmark) below scores the same models against ground-truth masks.
 
 | model | good / flawed / failed (15 images) | median seconds per image (M5, latest run) |
 |---|---|---|
@@ -122,9 +122,9 @@ Shadows, on 11 photos with a shadow or a tricky background:
 
 MAE is the mean alpha error over the whole image, IoU is the mask overlap, and edge MAE is the error only near the true outline and on soft pixels, where the models actually differ.
 
-- **It confirms the default.** BiRefNet is best on every set by MAE and edge error. InSPyReNet comes second, as in my by-eye count, and has the best overlap on the complex objects.
+- **BiRefNet comes first here too.** It is best on every set by MAE and edge error. InSPyReNet comes second, as in my by-eye count, and has the best overlap on the complex objects.
 - **BiRefNet-matting is not a general model.** It ties BiRefNet on portraits but collapses on objects (IoU 0.53 on simple objects). It makes solid things partly see-through, the same behaviour that helped on glass, and it sometimes picks the wrong object (below: it keeps the whole box instead of the watch).
-- **Training overlap matters.** BiRefNet was trained on DIS5K's training split and validated on its test splits, so its object scores are optimistic. BEN2 and ISNet were also trained on DIS5K. BiRefNet-matting was trained on P3M-10K. BiRefNet still wins on portraits, where it had no in-domain advantage over matting.
+- **Some models were trained on these datasets.** BiRefNet was trained on DIS5K's training split and validated on its test splits, so its object scores are optimistic. BEN2 and ISNet were also trained on DIS5K. BiRefNet-matting was trained on P3M-10K. BiRefNet still wins on portraits, where it had no in-domain advantage over matting.
 
 ![worst simple-object case for BiRefNet](docs/images/benchmark_worst_dis-te1.jpg)
 
@@ -206,4 +206,4 @@ docs/          design.md, plan.md, ai-usage.md, benchmark.md
 
 **Hours spent:** about 4 hours in total, including planning, building with Claude Code, and reviewing the results.
 
-I built this with Claude Code (Claude Opus). It asked me questions to settle the design, wrote the design doc and the plan, then wrote the code test-first. I approved each step and every commit. Gemini (Gemini 4 Neon, through the `agy` CLI) reviewed the finished code. Claude checked each of its 15 findings against the code. It fixed 8 with tests written first and rejected the rest, with reasons. A fresh Claude reviewer then read the whole branch. Its findings led to more honest reporting, a pinned model revision, and later the benchmark and the soft shadow edges. Details are in [docs/ai-usage.md](docs/ai-usage.md).
+I built this with Claude Code (Claude Opus). It asked me questions to settle the design, wrote the design doc and the plan, then wrote the code test-first. I approved each step and every commit. Gemini (Gemini 4 Neon, through the `agy` CLI) reviewed the finished code. Claude checked each of its 15 findings against the code. It fixed 8 with tests written first and rejected the rest, with reasons. A separate Claude reviewer that had not seen the work then read the whole branch. Its findings corrected two inaccurate claims in this README and led to pinning BiRefNet's model code. After that I added the benchmark, the soft shadow edges and the demo. Details are in [docs/ai-usage.md](docs/ai-usage.md).

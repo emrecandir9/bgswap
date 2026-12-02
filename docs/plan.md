@@ -1,6 +1,6 @@
 # bgswap Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+The task-by-task build plan Claude Code wrote from [design.md](design.md) and followed, one commit per task after my approval. It is kept as written, so file names and some details differ from the final code; the README's [Decisions](../README.md#decisions) section lists what changed.
 
 **Goal:** A CLI (`uv run bgswap photo.jpg --color "#1e90ff"`) that puts a person or product on a flat hex-colour background. It has a choice of segmentation models, a side-by-side compare mode, and two ways to keep the subject's shadow, plus a results notebook.
 
@@ -20,7 +20,7 @@
 - Model weights never go in git. Samples are resized small, except one large image of 8 MB or less.
 - RMBG‑2.0 is excluded (gated, non-commercial). Keep at least one non-BiRefNet model working.
 - Shadow method B is time-boxed to about 3 hours. If it fails, `--shadows model` must give a clear "not available" error, and the failure is written up.
-- **Commits:** before every commit, show Emre the staged files and the proposed message, and commit only after their yes. Never push without asking.
+- **Commits:** before every commit, Claude shows me the staged files and the proposed message, and commits only after my yes. Claude never pushes without asking me.
 - Keep a running log in `docs/ai-usage.md`, and track hours (work started 2026-12-01, about 20:00).
 
 ## Review Focus
@@ -86,7 +86,7 @@
   # estimate_foreground: fg, bg = _blur_fusion(img, img, img, alpha, 90); fg, _ = _blur_fusion(img, fg, bg, alpha, 6)
   ```
 - [ ] **Step 5:** Run `uv run pytest -v`. Expected: all PASS.
-- [ ] **Step 6:** Ask Emre to approve the commit `Add project setup and core image helpers` (pyproject, core, tests, ai-usage). Commit on yes.
+- [ ] **Step 6:** Claude asks me to approve the commit `Add project setup and core image helpers` (pyproject, core, tests, ai-usage) and commits on my yes.
 
 ### Task 2: Default model, `change_background`, and the CLI
 
@@ -124,7 +124,7 @@
 - [ ] **Step 5:** Implement `cli.py` with argparse. Flags exactly as in design §5.1 (`--compare` is accepted but errors with "not implemented yet" until Task 3). Output naming: `<stem>_bg.png` next to the input. If `-o` ends with `/` or is an existing folder, or there are several inputs, treat it as a folder. Catch `OSError` / `PIL.UnidentifiedImageError` per input: print `error: cannot open <path>` to stderr, continue, and finally return 1. Print any warnings as `warning: ...`. Print `wrote <path> (<model>, <device>, <seconds>s)` per file.
 - [ ] **Step 6:** Run `uv run pytest -v`, then `uv run pytest -m slow -v`. Expected: all PASS. The first slow run downloads BiRefNet (about 900 MB).
 - [ ] **Step 7:** Manual check: `uv run bgswap <any photo> -c "#1e90ff"` writes a sensible image. Look at it.
-- [ ] **Step 8:** Ask Emre to approve the commit `Add BiRefNet model, change_background API and CLI`. Commit on yes.
+- [ ] **Step 8:** Claude asks me to approve the commit `Add BiRefNet model, change_background API and CLI` and commits on my yes.
 
 ### Task 3: Sample images
 
@@ -132,10 +132,10 @@
 - Create: `samples/*.jpg`, `samples/CREDITS.md`, `scripts/fetch_samples.py` (only if any image is too big to commit)
 
 - [ ] **Step 1:** Using the built-in browser, find 10–15 free-licence images on Unsplash and Pexels that cover design §5.7. That means flyaway hair, curly hair, sheer or lace fabric, white on white, dark on dark, a glass product, **at least 3 shadow images** (soft studio, hard sun, shadow from another nearby object), a busy background, a small subject, multiple people, and one 5000+ px image.
-- [ ] **Step 2:** Show Emre the list (file name, source page, licence, approximate size), and download only after their yes.
+- [ ] **Step 2:** Claude shows me the list (file name, source page, licence, approximate size) and downloads only after my yes.
 - [ ] **Step 3:** Resize everything except the large image to about 1600 px on the long side, JPEG quality 90. Name each by case, for example `hair_flyaway.jpg`, `shadow_soft_shoe.jpg`. Write `samples/CREDITS.md` (file → photographer, page URL, licence).
 - [ ] **Step 4:** Run `uv run bgswap samples/*.jpg -c "#1e90ff" -o out/` and look at the results. Write first observations in a scratch note for the notebook.
-- [ ] **Step 5:** Ask Emre to approve the commit `Add stock sample images with credits`. Commit on yes.
+- [ ] **Step 5:** Claude asks me to approve the commit `Add stock sample images with credits` and commits on my yes.
 
 ### Task 4: Shadow method A (ratio)
 
@@ -166,7 +166,7 @@
 - [ ] **Step 4:** Implement the ratio method and `near_subject`. Ratio: luminance is `0.299R + 0.587G + 0.114B`, `shadow = clip(1 - L/L_B, 0, 1) * (1 - alpha)`, then zero below `NOISE_FLOOR`, then a Gaussian blur with sigma 2 px. `near_subject`: threshold the shadow at `NOISE_FLOOR` and take connected components (`cv2.connectedComponents`). Keep a component if its minimum distance to the subject (`cv2.distanceTransform` on `alpha < 0.5`) is ≤ `NEAR_FACTOR * bbox_diagonal`. `compute_shadow` returns a warning and None when `bg_fraction < MIN_BG_FRACTION` ("too little background") or `residual > MAX_RESIDUAL` ("background not plain"). `"model"` raises `NotImplementedError("shadow model not available")` until Task 6.
 - [ ] **Step 5:** Wire it into `change_background` and the CLI. Run `uv run pytest -v`. Expected: all PASS.
 - [ ] **Step 6:** Tune the constants on the shadow samples and the busy sample: `uv run bgswap samples/shadow_*.jpg samples/busy_*.jpg -c "#1e90ff" --shadows ratio -o out/`. Look at each result. Write the final values, and why, in a comment above the constants. They also go in the README later.
-- [ ] **Step 7:** Ask Emre to approve the commit `Add ratio shadow method with plain-background check`. Commit on yes.
+- [ ] **Step 7:** Claude asks me to approve the commit `Add ratio shadow method with plain-background check` and commits on my yes.
 
 ### Task 5: Other models and compare mode
 
@@ -187,7 +187,7 @@
 - [ ] **Step 3: Write the failing test** `tests/test_compare.py::test_grid_layout`, using the `fake_model` fixture plus a second fake model that raises `RuntimeError("boom")`. With `models=["fake", "broken"]`, the grid's width is 3 tiles, and the call doesn't raise.
 - [ ] **Step 4:** Implement `compare.py` (tiles scaled to 512 px tall, labels drawn with `ImageDraw` default font). Enable `--compare` in the CLI to write `<stem>_compare.png`. Run `uv run pytest -v`. Expected: PASS.
 - [ ] **Step 5:** Manual check: `uv run bgswap samples/hair_flyaway.jpg -c "#1e90ff" --compare`. Look at the grid.
-- [ ] **Step 6:** Ask Emre to approve the commit `Add BEN2, InSPyReNet, ISNet models and compare mode` (split into one commit per model if they prefer). Commit on yes.
+- [ ] **Step 6:** Claude asks me to approve the commit `Add BEN2, InSPyReNet, ISNet models and compare mode` (split into one commit per model if I prefer) and commits on my yes.
 
 ### Task 6: Shadow method B (model), time-boxed to about 3 hours
 
@@ -203,7 +203,7 @@
 - [ ] **Step 3:** Vendor the inference code and implement `shadow_probability`, with weights downloaded on first use into `~/.cache/bgswap/`. Run the slow test.
 - [ ] **Step 4:** Compare A and B visually on all shadow samples and the busy sample. Save the observations for the notebook.
 - [ ] **Step 5 (if the time box runs out):** stop. Keep `NotImplementedError("shadow model not available: <one-line reason>")`, caught in the CLI as a clean error. Write what was tried and why it failed in `docs/ai-usage.md` and in the notebook's failure list.
-- [ ] **Step 6:** Ask Emre to approve the commit `Add shadow-detection model method (SILT)` (or `Document failed attempt at shadow model method`). Commit on yes.
+- [ ] **Step 6:** Claude asks me to approve the commit `Add shadow-detection model method (SILT)` (or `Document failed attempt at shadow model method`) and commits on my yes.
 
 ### Task 7: Results notebook
 
@@ -213,7 +213,7 @@
 
 - [ ] **Step 1:** Build the notebook with the sections in design §5.9, in order. (1) A compare grid per sample, plus a table of inference seconds per model on this machine (M5). (2) Alpha zooms on hair and edges for the best two models. (3) Shadows: original | none | A | B, with shadow maps. (4) The failure list (image, model or method, what broke, likely why). (5) The chosen default model and why.
 - [ ] **Step 2:** Execute and save the outputs: `uv run jupyter nbconvert --to notebook --execute --inplace notebooks/results.ipynb`. Expected: completes with no errors. Check the file size stays reasonable (under about 15 MB; downscale displayed images if needed).
-- [ ] **Step 3:** Ask Emre to approve the commit `Add results notebook`. Commit on yes.
+- [ ] **Step 3:** Claude asks me to approve the commit `Add results notebook` and commits on my yes.
 
 ### Task 8: README, review, clean-clone check
 
@@ -224,4 +224,4 @@
 - [ ] **Step 1:** Write `README.md`. Include the one-command run (`uv run bgswap samples/shadow_soft_shoe.jpg -c "#1e90ff" --shadows ratio`), the flags, a few result images, decisions with reasons (linking `docs/design.md`), the tuned shadow constants, known failures, next steps (a ground-truth benchmark, for example on DIS5K or P3M), hours spent, and an AI-usage summary.
 - [ ] **Step 2:** Run a Gemini review: `agy -p "<review task naming every file in src/bgswap and tests>" --model gemini-4-argon-high --mode plan < /dev/null`, run from the repo folder. Decide on each point. Record what was accepted or rejected and why in `docs/ai-usage.md`, and fix the accepted points.
 - [ ] **Step 3:** Clean-clone check: `git clone . <scratchpad>/clone && cd <scratchpad>/clone && uv run bgswap samples/<shadow sample> -c "#1e90ff" --shadows ratio` works, and `uv run pytest -v` passes.
-- [ ] **Step 4:** Ask Emre to approve the commit `Add README and AI usage log`. Commit on yes. Then ask whether to create the GitHub repo (public) and push.
+- [ ] **Step 4:** Claude asks me to approve the commit `Add README and AI usage log` and commits on my yes. Then Claude asks me whether to create the GitHub repo (public) and push.

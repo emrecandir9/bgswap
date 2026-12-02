@@ -2,6 +2,8 @@
 
 Date: 2026-12-01 · Deadline: 2026-12-03 · Task 1 of the Modelia AI internship coding challenge
 
+This is the design as written before any code. Some of it changed during the build (the shadow model, the background fit, and the benchmark and web demo that were first non-goals). The README's [Decisions](../README.md#decisions) section lists each change.
+
 ## 1. Intent and why
 
 Build a tool that takes a photo of a person or a product and a hex colour, and returns the same photo on a flat background of that colour. An option keeps the subject's own shadow on the new colour.
@@ -24,7 +26,7 @@ The spec, quoted in full from the challenge email:
 
 Submission: reply to the email with the repo link by **December 3**, and note roughly how many hours were spent and how AI tools were used. A 45-minute call follows: present the work, then make a small change to the code together.
 
-So the target is a tool that runs from one command, is honest about where it fails, and has a visible trail of decisions. Polish matters less than these. In the follow-up call we'll present the work and change the code live, so the code must be **simple, small, and easy to change**.
+So the target is a tool that runs from one command, reports where it fails, and has a visible trail of decisions. Polish matters less than these. In the follow-up call I present the work and change the code live, so the code has to stay small and easy to change.
 
 ## 2. Goals, non-goals, anti-goals
 
@@ -32,7 +34,7 @@ So the target is a tool that runs from one command, is honest about where it fai
 - A CLI that runs from one command with `uv` on macOS (Apple GPU), Linux (CUDA) or CPU only.
 - Several segmentation models behind one flag, **including models outside the BiRefNet family**, and a compare mode that shows them side by side.
 - `--shadows` with two methods: **A** (ratio, no extra model) and **B** (shadow-detection model, then A's ratio for strength).
-- A results notebook: a model comparison on 10–15 hard stock images, A vs B on the shadow images, timings, and an honest list of failures.
+- A results notebook: a model comparison on 10–15 hard stock images, A vs B on the shadow images, timings, and a list of failures.
 - README with the one-command run, decisions, results summary, hours spent, and AI usage.
 - Small, meaningful commits from the first one.
 
@@ -60,7 +62,7 @@ So the target is a tool that runs from one command, is honest about where it fai
 - **Test images:** free stock only (Unsplash, Pexels), credited in `samples/CREDITS.md`.
 
 - **Schedule (my call):** the email gives no time of day for December 3, so plan to finish the tool, tests and notebook by the end of **December 2**, and keep December 3 for README polish, a clean-clone test run and submission.
-- **Repo and git (my call):** a local git repo from the first commit, with small commits throughout. The GitHub repo is created and pushed only when Emre approves, since local history is kept either way. Model weights never go in git (they live in the Hugging Face / package caches). Sample images are resized to keep the repo small, except the one deliberately large image, which stays under about 8 MB.
+- **Repo and git (my call):** a local git repo from the first commit, with small commits throughout. I create and push the GitHub repo only when I'm ready, since local history is kept either way. Model weights never go in git (they live in the Hugging Face / package caches). Sample images are resized to keep the repo small, except the one deliberately large image, which stays under about 8 MB.
 
 ## 4. Approaches considered
 
@@ -71,13 +73,13 @@ So the target is a tool that runs from one command, is honest about where it fai
 | B | **Shadow-detection model** (SILT, fallback SDDNet) finds *where* the shadow is; A's ratio gives *how dark*. | More robust on textured backgrounds. Research code, extra weights, may break on a Mac. | **Built, time-boxed to ~3 h.** If it can't run cleanly, it becomes a documented negative result and the tool ships with A. |
 | C | Draw a drop shadow from the mask. | Reliable, but it invents a shadow instead of keeping the real one. | **Rejected.** Mentioned in the README. |
 
-Emre chose to build both A and B.
+I chose to build both A and B.
 
 ### Interface
-CLI plus a results notebook (Emre's choice). An API and a Gradio UI were rejected as extra code and failure points for this deadline. The notebook is where results are shown.
+CLI plus a results notebook (my choice). An API and a Gradio UI were rejected as extra code and failure points for this deadline. The notebook is where results are shown.
 
 ### Models
-Emre asked for an option to try different models, not only the BiRefNet family. Chosen set:
+I wanted an option to try different models, not only the BiRefNet family. Chosen set:
 
 | `--model` | Family | Source | Why |
 |---|---|---|---|
@@ -193,7 +195,7 @@ One slow smoke test runs the default model end to end on one sample (marked so i
 1. A model comparison grid per sample image, plus a table of inference time per model on this machine.
 2. Alpha maps zoomed on hair and edges, for the best two models.
 3. Shadows: original | no shadows | A | B, for each shadow image, with the shadow map shown.
-4. A failure list: what broke, on which image, and why we think so.
+4. A failure list: what broke, on which image, and the likely cause.
 5. The final choice of default model, with the reason.
 
 Pre-run outputs are saved in the notebook so reviewers can read it without running it.
@@ -201,7 +203,7 @@ Pre-run outputs are saved in the notebook so reviewers can read it without runni
 ### 5.10 Reporting
 The README covers: the one-command run, flags, decisions with reasons (short, linking here), a results summary with a few images, known failures, hours spent, and AI usage (summary, with details in `docs/ai-usage.md`: Claude Code for planning, design and coding, plus any Gemini review, and what was accepted or rejected).
 
-## 6. Left to the builder
+## 6. Left open until implementation
 - Exact thresholds (alpha cut-off, noise floor, plain-check limit, "near the subject" distance). Set them on the sample images and write the values in the README.
 - Grid layout and label styling for `--compare`.
 - Exact dependency pins, and the Python version (3.11 or 3.12, whichever every chosen model installs on).
