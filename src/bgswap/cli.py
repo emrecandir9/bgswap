@@ -30,7 +30,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("inputs", nargs="+", type=Path, help="image file(s)")
     p.add_argument("-c", "--color", required=True, type=_colour, help="background colour, e.g. '#1e90ff' or 'fff'")
     p.add_argument("-m", "--model", default="birefnet", choices=list(MODELS), metavar="MODEL", help=f"segmentation model: {', '.join(MODELS)} (default: birefnet)")
-    p.add_argument("--shadows", default="none", choices=["none", "ratio", "model"], help="keep the subject's shadow (default: none)")
+    p.add_argument("--shadows", default="none", choices=["none", "ratio", "model", "fdrnet"], help="keep the subject's shadow (default: none)")
     p.add_argument("--shadow-strength", type=_strength, default=1.0, help="0..1, how much of the shadow to keep (default: 1)")
     p.add_argument("--compare", action="store_true", help="run every model and write one side-by-side grid")
     p.add_argument("--models", help="comma-separated models for --compare (default: all)")

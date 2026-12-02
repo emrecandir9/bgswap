@@ -26,9 +26,10 @@ def test_model_runs(name):
 
 
 @pytest.mark.slow
-def test_model_shadows_skip_spilled_powder():
+@pytest.mark.parametrize("method", ["model", "fdrnet"])
+def test_model_shadows_skip_spilled_powder(method):
     """Jar on marble: BiRefNet drops the spilled powder, so the ratio method calls it shadow.
-    The shadow model should not (powder sits in the right-centre of the image)."""
+    The shadow models should not (powder sits in the right-centre of the image)."""
     from bgswap.core import load_image
     from bgswap.shadows import compute_shadow
 
@@ -38,6 +39,6 @@ def test_model_shadows_skip_spilled_powder():
     h, w = alpha.shape
     powder = (slice(int(0.55 * h), int(0.8 * h)), slice(int(0.6 * w), int(0.8 * w)))
     ratio, _ = compute_shadow(rgb, alpha, "ratio")
-    model, warnings = compute_shadow(rgb, alpha, "model", get_device())
+    model, warnings = compute_shadow(rgb, alpha, method, get_device())
     assert model.max() > 0.2  # it still finds the jar's cast shadow
     assert model[powder].mean() < 0.5 * ratio[powder].mean()

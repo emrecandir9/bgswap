@@ -7,7 +7,8 @@ Idea: a shadow is blocked light, so it *multiplies* the background.
 
 Method "ratio" (A) uses only that. Method "model" (B) multiplies it by a
 shadow probability map from CLIPSeg prompted with "a shadow": the model says
-*where* the shadow is, the ratio says *how dark* it is.
+*where* the shadow is, the ratio says *how dark* it is. Method "fdrnet" (C) does
+the same with FDRNet, a model trained only to detect shadows.
 """
 import functools
 
@@ -49,6 +50,12 @@ SHADOW_MODEL = "CIDAS/clipseg-rd64-refined"
 SHADOW_PROMPT = "a shadow"
 # CLIPSeg probability -> gate: below PROB_LOW is "not shadow", above PROB_HIGH fully trusted.
 PROB_LOW, PROB_HIGH = 0.1, 0.4
+
+# Method C: FDRNet (MIT), a dedicated shadow detector trained on SBU (everyday photos).
+FDRNET_URL = "https://github.com/rayleizhu/FDRNet/releases/download/checkpoint/sbu_epoch_010.pt"
+# Long side FDRNet runs at (rounded to a multiple of 32). It was trained at 400 px; 640 gives
+# sharper shadow outlines on the samples and still runs in about 0.1 s on an M5.
+FDRNET_SIZE = 640
 
 
 def _luminance(rgb: np.ndarray) -> np.ndarray:
@@ -167,9 +174,35 @@ def shadow_probability(rgb: np.ndarray, device: str) -> np.ndarray:
     return cv2.resize(prob, (w, h), interpolation=cv2.INTER_LINEAR)
 
 
+@functools.cache
+def _fdrnet(device: str):
+    import torch
+
+    from .fdrnet import FDRNet
+
+    ckpt = torch.hub.load_state_dict_from_url(FDRNET_URL, map_location="cpu", progress=False)
+    model = FDRNet()
+    model.load_state_dict(ckpt["net"])
+    return model.to(device).eval()
+
+
+def fdrnet_probability(rgb: np.ndarray, device: str) -> np.ndarray:
+    """FDRNet's probability (HxW, 0..1) that each pixel is a shadow."""
+    import torch
+
+    h, w = rgb.shape[:2]
+    scale = FDRNET_SIZE / max(h, w)
+    sw, sh = (max(32, round(v * scale / 32) * 32) for v in (w, h))
+    small = cv2.resize(np.clip(rgb, 0, 1).astype(np.float32), (sw, sh), interpolation=cv2.INTER_AREA)
+    x = torch.from_numpy(small).permute(2, 0, 1)[None].to(device)
+    with torch.no_grad():
+        prob = torch.sigmoid(_fdrnet(device)(x))[0, 0].float().cpu().numpy()
+    return cv2.resize(prob, (w, h), interpolation=cv2.INTER_LINEAR)
+
+
 def compute_shadow(rgb, alpha, method: str, device: str = "cpu") -> tuple[np.ndarray | None, list[str]]:
     """Shadow strength map (HxW, 0..1) for the background, or None with a reason."""
-    if method not in ("ratio", "model"):
+    if method not in ("ratio", "model", "fdrnet"):
         raise ValueError(f"unknown shadow method {method!r}")
 
     B, residual, bg_fraction = fit_background(rgb, alpha)
@@ -185,10 +218,11 @@ def compute_shadow(rgb, alpha, method: str, device: str = "cpu") -> tuple[np.nda
         if residual > MAX_RESIDUAL:
             return None, [f"background not plain enough for shadows (residual {residual:.3f}); shadows skipped"]
     else:
-        # B exists for harder backgrounds, so a busy one only warns.
+        # B and C exist for harder backgrounds, so a busy one only warns.
         if residual > MAX_RESIDUAL:
             warnings.append(f"background not plain (residual {residual:.3f}); relying on the shadow model")
-        gate = np.clip((shadow_probability(rgb, device) - PROB_LOW) / (PROB_HIGH - PROB_LOW), 0, 1)
+        prob = shadow_probability(rgb, device) if method == "model" else fdrnet_probability(rgb, device)
+        gate = np.clip((prob - PROB_LOW) / (PROB_HIGH - PROB_LOW), 0, 1)
         darkening = darkening * gate
 
     shadow = _fill_edge_band(darkening, alpha) * (1 - alpha)

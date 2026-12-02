@@ -205,6 +205,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "ben2" },
+    { name = "efficientnet-pytorch" },
     { name = "einops" },
     { name = "kornia" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -236,6 +237,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "ben2", git = "https://github.com/PramaLLC/BEN2.git" },
+    { name = "efficientnet-pytorch", specifier = ">=0.7.1" },
     { name = "einops", specifier = ">=0.8.2" },
     { name = "kornia", specifier = ">=0.9.2" },
     { name = "numpy" },
@@ -956,6 +958,15 @@ sdist = { url = "https://files.pythonhosted.org/packages/ae/17/4b68af2d740d3c3be
 wheels = [
     { url = "https://files.pythonhosted.org/packages/92/ec/53067c002693468c8563c530cf88ed02994ec4702a56f97fc3886f475cf3/easydict-1.15-py3-none-any.whl", hash = "sha256:3c36407d7b9aed83fb9e5ba3200d217a6da717411495e8fb4d3d08634d66d50f", size = 7040, upload-time = "2026-12-01T09:07:03.652Z" },
 ]
+
+[[package]]
+name = "efficientnet-pytorch"
+version = "0.7.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "torch" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/2e/a0/dd40b50aebf0028054b6b35062948da01123d7be38d08b6b1e5435df6363/efficientnet_pytorch-0.7.1.tar.gz", hash = "sha256:00b9b261effce59d2d47aae2ad238c29a2a65175470f41ada7ecac439b7c1ee1", size = 21012, upload-time = "2021-04-15T15:17:23.111Z" }
 
 [[package]]
 name = "einops"

@@ -16,7 +16,7 @@ You need [uv](https://docs.astral.sh/uv/). Then:
 uv run bgswap samples/shadow_bag_yellow.jpg -c "#1e90ff" --shadows ratio
 ```
 
-This writes `samples/shadow_bag_yellow_bg.png`. The first run installs the dependencies (PyTorch and about 130 packages; on Linux with CUDA that is several GB) and downloads the model weights, about 450 MB for BiRefNet. All five models plus the shadow model come to about 3 GB.
+This writes `samples/shadow_bag_yellow_bg.png`. The first run installs the dependencies (PyTorch and about 130 packages; on Linux with CUDA that is several GB) and downloads the model weights, about 450 MB for BiRefNet. All five models plus the two shadow models come to about 3 GB.
 
 Tests:
 
@@ -33,6 +33,7 @@ Tested on macOS with an Apple M5 (PyTorch MPS) and Python 3.12. It picks CUDA, t
 ```bash
 uv run bgswap photo.jpg -c "#fff"                       # white background, BiRefNet
 uv run bgswap photo.jpg -c "#1e90ff" --shadows model    # keep the shadow, method B
+uv run bgswap photo.jpg -c "#1e90ff" --shadows fdrnet   # keep the shadow, method C
 uv run bgswap a.jpg b.jpg c.jpg -c "f5f5dc" -o out/     # several files into a folder
 uv run bgswap photo.jpg -c "#fff" --compare             # every model side by side, one grid
 ```
@@ -41,7 +42,7 @@ uv run bgswap photo.jpg -c "#fff" --compare             # every model side by si
 |---|---|
 | `-c, --color` | background colour, `#1e90ff`, `1e90ff` or `fff` (required) |
 | `-m, --model` | `birefnet` (default), `birefnet-matting`, `ben2`, `inspyrenet`, `isnet` |
-| `--shadows` | `none` (default), `ratio` (method A) or `model` (method B) |
+| `--shadows` | `none` (default), `ratio` (method A), `model` (method B) or `fdrnet` (method C) |
 | `--shadow-strength` | 0 to 1, how much of the shadow to keep (default 1) |
 | `--compare` | run every model and write `<name>_compare.png` |
 | `--models` | which models `--compare` runs, e.g. `birefnet,ben2` |
@@ -71,15 +72,21 @@ uv run --group demo python scripts/demo.py     # then open http://127.0.0.1:7860
 3. **Shadow (optional).** Measure how much darker each background pixel is than the backdrop without the shadow, and darken the new colour by the same amount.
 4. **Composite.** `background = colour × (1 − strength × shadow)`, then `out = alpha × foreground + (1 − alpha) × background`.
 
-There are two shadow methods. **A (`ratio`)** fits a smooth surface to the backdrop and needs no extra model. It is exact on plain, light backdrops and keeps no shadow, with a warning, when the backdrop is busy. **B (`model`)** also uses CLIPSeg, prompted with "a shadow", so dark objects are not mistaken for shadow, and it copes with darker or split backdrops. The details, tuned constants and per-photo results are in [docs/shadows.md](docs/shadows.md).
+There are three shadow methods:
 
-On the jar photo below, method A keeps the spilled powder and the marble veins as a dark smudge, and method B keeps only the jar's cast shadow.
+- **A (`ratio`)** fits a smooth surface to the backdrop and needs no extra model. It is exact on plain, light backdrops and keeps no shadow, with a warning, when the backdrop is busy.
+- **B (`model`)** also uses CLIPSeg, prompted with "a shadow", so dark objects are not mistaken for shadow, and it copes with darker or split backdrops. This is the one to try first when A is not enough.
+- **C (`fdrnet`)** works like B but uses [FDRNet](https://github.com/rayleizhu/FDRNet), a model trained only to detect shadows. It gives sharper shadow outlines, but on the samples it kept more dark things that are not shadows and missed soft shadows, so it rated below B.
 
-![no shadow, method A and method B on the jar photo](docs/images/shadows_jar.jpg)
+The details, tuned constants and per-photo results are in [docs/shadows.md](docs/shadows.md).
+
+On the jar photo below, method A keeps the spilled powder and the marble veins as a dark smudge. Method B keeps only the jar's cast shadow. Method C keeps a sharper, fuller cast shadow, plus a few powder grains.
+
+![no shadow and methods A, B and C on the jar photo, with the shadow maps of B and C](docs/images/shadows_jar.jpg)
 
 ## Results
 
-The full results are in [notebooks/results.ipynb](notebooks/results.ipynb), saved with its outputs so you can read it without running anything. It runs every model and both shadow methods on the 15 stock photos in [samples/](samples/CREDITS.md), each chosen for a hard case: hair, glass, sheer fabric, white on white, a dark scene, a busy street, and hard and soft shadows. I rated every output by eye as good, flawed or failed.
+The full results are in [notebooks/results.ipynb](notebooks/results.ipynb), saved with its outputs so you can read it without running anything. It runs every model and all three shadow methods on the 15 stock photos in [samples/](samples/CREDITS.md), each chosen for a hard case: hair, glass, sheer fabric, white on white, a dark scene, a busy street, and hard and soft shadows. I rated every output by eye as good, flawed or failed.
 
 | model | good / flawed / failed (15 images) | median seconds per image (M5) |
 |---|---|---|
@@ -112,7 +119,8 @@ MAE is the mean alpha error over the whole image, IoU is the mask overlap, and e
 ## Known failures
 
 - Method A treats a dark object on the floor as shadow (the jar's spilled powder). Method B fixes this case.
-- Method B fails on spotlit scenes: everything outside the spotlight counts as shadow.
+- Methods B and C fail on spotlit scenes: everything outside the spotlight counts as shadow.
+- Method C keeps some dark things that are not shadows (powder grains, the rail where a wall meets the floor) and misses soft shadows.
 - Coloured shadows from tinted glass come out grey, because only the darkening is kept.
 - Very faint shadows are mostly lost.
 - What counts as the subject depends on the model: spilled powder and a chair under a person are kept by some models and dropped by others. No flag lets the user choose yet.
@@ -123,8 +131,8 @@ The full list, with the photos involved, is in [docs/shadows.md](docs/shadows.md
 ## Decisions
 
 - A CLI plus a results notebook, because the CLI runs in one command and the notebook shows the comparison.
-- Five models behind one registry, each a single loader function, loaded only when used. The models are MIT licensed and CLIPSeg is Apache-2.0. RMBG-2.0 is left out because it is gated and non-commercial.
-- Two shadow methods, both kept, because neither wins on every photo.
+- Five models behind one registry, each a single loader function, loaded only when used. The models are MIT licensed, and of the shadow models CLIPSeg is Apache-2.0 and FDRNet is MIT. RMBG-2.0 is left out because it is gated and non-commercial.
+- Three shadow methods, all kept, because none wins on every photo. B is the recommended model method.
 - When the backdrop is too busy, method A keeps no shadow instead of guessing, so you get a clean cut-out instead of a smear.
 - BiRefNet's remote model code is pinned to the revision I tested.
 
@@ -136,7 +144,8 @@ The reasoning, the benchmark caveats and what changed during the build are in [d
 src/bgswap/
   core.py      load image, colour parsing, foreground estimation, composite, change_background()
   models.py    the five segmentation models, one loader each
-  shadows.py   shadow methods A and B
+  shadows.py   shadow methods A, B and C
+  fdrnet.py    the FDRNet shadow detector, copied from its repo (MIT)
   compare.py   the side-by-side grid
   metrics.py   MAE, IoU and edge MAE against a ground-truth mask
   cli.py       command line
@@ -151,11 +160,11 @@ docs/          decisions, shadow details, benchmark, original design and plan, A
 
 - A bigger benchmark, and one for shadows. 75 images is enough to rank the models but not to separate close ones. Shadows have no ground truth yet: pasting cut-outs onto backdrops with known shadows would give one.
 - Let the user choose the subject. A text- or click-prompted segmenter would settle the powder and chair cases.
-- A dedicated, licensed shadow detector in place of CLIPSeg, for sharper shadow edges and spotlit scenes.
+- Combine B and C: CLIPSeg's map to decide which regions are shadow, FDRNet's for their sharp edges. Spotlit scenes still need a different approach.
 - Keep shadow colour for tinted glass, by taking the ratio per colour channel instead of on brightness.
 
 ## Time and AI usage
 
 **Hours spent:** about 4 hours in total, including planning, building with Claude Code, and reviewing the results.
 
-I built this with Claude Code (Claude Opus). It asked me questions to settle the design, wrote the design doc and the plan, then wrote the code test-first. I approved each step and every commit. Gemini (Gemini 4 Neon, through the `agy` CLI) reviewed the finished code. Claude checked each of its 15 findings against the code. It fixed 8 with tests written first and rejected the rest, with reasons. A separate Claude reviewer that had not seen the work then read the whole branch. Its findings corrected two inaccurate claims in this README and led to pinning BiRefNet's model code. After that I added the benchmark, the soft shadow edges and the demo. Details are in [docs/ai-usage.md](docs/ai-usage.md).
+I built this with Claude Code (Claude Opus). It asked me questions to settle the design, wrote the design doc and the plan, then wrote the code test-first. I approved each step and every commit. Gemini (Gemini 4 Neon, through the `agy` CLI) reviewed the finished code. Claude checked each of its 15 findings against the code. It fixed 8 with tests written first and rejected the rest, with reasons. A separate Claude reviewer that had not seen the work then read the whole branch. Its findings corrected two inaccurate claims in this README and led to pinning BiRefNet's model code. After that I added the benchmark, the soft shadow edges, the demo and shadow method C (FDRNet). Details are in [docs/ai-usage.md](docs/ai-usage.md).

@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+import pytest
 
 from bgswap.shadows import compute_shadow, fit_background
 
@@ -98,38 +99,46 @@ def test_no_halo_at_soft_edges():
     assert top_ring.mean() < 0.02
 
 
-# --- method B ("model"): the shadow model says where, the ratio says how dark ---
+# --- methods B ("model", CLIPSeg) and C ("fdrnet"): a shadow model says where, the ratio says how dark ---
+
+MODEL_METHODS = ("model", "fdrnet")
+
 
 def _fake_probability(monkeypatch, mask):
     import bgswap.shadows as S
 
-    monkeypatch.setattr(S, "shadow_probability", lambda rgb, device: mask.astype(np.float32))
+    fake = lambda rgb, device: mask.astype(np.float32)  # noqa: E731
+    monkeypatch.setattr(S, "shadow_probability", fake)
+    monkeypatch.setattr(S, "fdrnet_probability", fake)
 
 
-def test_model_method_follows_probability(monkeypatch):
+@pytest.mark.parametrize("method", MODEL_METHODS)
+def test_model_method_follows_probability(monkeypatch, method):
     rgb, alpha, _ = make_scene()
     subject, ellipse, far = _masks()
     _fake_probability(monkeypatch, ellipse)  # the model only believes E is a shadow
-    shadow, _ = compute_shadow(rgb, alpha, "model")
+    shadow, _ = compute_shadow(rgb, alpha, method)
     near_e = cv2.dilate(ellipse.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)
     assert shadow[ellipse].mean() > 0.3
     assert shadow[~subject & ~near_e].mean() < 0.02
 
 
-def test_model_method_ignores_dark_non_shadow(monkeypatch):
+@pytest.mark.parametrize("method", MODEL_METHODS)
+def test_model_method_ignores_dark_non_shadow(monkeypatch, method):
     """A dark object next to the subject (like spilled powder) is not a shadow if the model says so."""
     rgb, alpha, _ = make_scene()
     _, ellipse, _ = _masks()
     _fake_probability(monkeypatch, np.zeros_like(alpha))  # model sees no shadow at all
-    shadow, _ = compute_shadow(rgb, alpha, "model")
+    shadow, _ = compute_shadow(rgb, alpha, method)
     assert shadow[ellipse].mean() < 0.02
 
 
-def test_model_method_busy_background_warns_but_runs(monkeypatch):
+@pytest.mark.parametrize("method", MODEL_METHODS)
+def test_model_method_busy_background_warns_but_runs(monkeypatch, method):
     rgb, alpha, _ = make_scene(noise=0.3)
     _, ellipse, _ = _masks()
     _fake_probability(monkeypatch, ellipse)
-    shadow, warnings = compute_shadow(rgb, alpha, "model")
+    shadow, warnings = compute_shadow(rgb, alpha, method)
     assert shadow[ellipse].mean() > 0.1
     assert any("not plain" in w for w in warnings)
 
@@ -139,7 +148,7 @@ def test_dark_backdrop_skips(monkeypatch):
     _fake_probability(monkeypatch, np.ones((H, W)))
     rgb, alpha, _ = make_scene()
     rgb[alpha == 0] = 0.0
-    for method in ("ratio", "model"):
+    for method in ("ratio", *MODEL_METHODS):
         shadow, warnings = compute_shadow(rgb, alpha, method)
         assert shadow is None
         assert any("too dark" in w for w in warnings)
@@ -160,3 +169,22 @@ def test_faint_shadow_fades_without_a_step():
     profile = shadow[80:120, 165:285].mean(axis=0)
     assert profile.max() > 0.25
     assert np.abs(np.diff(profile)).max() < 0.006  # hard cut: 0.011 (a step); the fade itself: 0.003
+
+
+def test_fdrnet_probability_shape_and_range(monkeypatch):
+    """The detector runs at a reduced size; the map comes back at the image's size, in 0..1."""
+    import torch
+
+    import bgswap.shadows as S
+
+    monkeypatch.setattr(S, "_fdrnet", lambda device: lambda x: torch.zeros(1, 1, *x.shape[2:]))
+    rgb, _, _ = make_scene()
+    prob = S.fdrnet_probability(rgb, "cpu")
+    assert prob.shape == (H, W)
+    assert np.allclose(prob, 0.5)  # sigmoid(0)
+
+
+def test_unknown_method_raises():
+    rgb, alpha, _ = make_scene()
+    with pytest.raises(ValueError, match="unknown shadow method"):
+        compute_shadow(rgb, alpha, "nope")

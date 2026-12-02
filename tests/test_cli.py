@@ -96,6 +96,14 @@ def test_shadows_ratio_returns_map(fake_model):
     assert res.shadow is not None and res.shadow.shape == (48, 64)
 
 
+def test_cli_accepts_fdrnet_shadows(fake_model, tmp_path, monkeypatch):
+    import bgswap.shadows as S
+
+    monkeypatch.setattr(S, "fdrnet_probability", lambda rgb, device: np.zeros(rgb.shape[:2], np.float32))
+    assert main([str(_save(tmp_path)), "-c", "#fff", "-m", "fake", "--shadows", "fdrnet"]) == 0
+    assert (tmp_path / "x_bg.png").exists()
+
+
 def test_cli_not_an_image(fake_model, tmp_path, capsys):
     bad = tmp_path / "notes.txt"
     bad.write_text("hello")

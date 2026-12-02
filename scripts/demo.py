@@ -14,7 +14,7 @@ import gradio as gr
 from bgswap import change_background
 from bgswap.compare import compare
 from bgswap.models import MODELS, get_model
-from bgswap.shadows import _clipseg
+from bgswap.shadows import _clipseg, _fdrnet
 
 ON_SPACE = bool(os.environ.get("SPACE_ID"))
 if ON_SPACE:
@@ -25,6 +25,7 @@ if ON_SPACE:
     for name in MODELS:
         get_model(name, "cuda")
     _clipseg("cuda")
+    _fdrnet("cuda")
 else:
     def GPU(**_):  # no-op off the Space
         return lambda fn: fn
@@ -65,7 +66,8 @@ demo = gr.Interface(
         gr.Image(type="pil", label="photo"),
         gr.ColorPicker(value="#1e90ff", label="background colour"),
         gr.Dropdown(list(MODELS), value="birefnet", label="model"),
-        gr.Radio(["none", "ratio", "model"], value="none", label="shadows (ratio = method A, model = method B)"),
+        gr.Radio(["none", "ratio", "model", "fdrnet"], value="none",
+                 label="shadows (ratio = method A, model = method B, fdrnet = method C)"),
         gr.Slider(0, 1, value=1, step=0.05, label="shadow strength"),
         gr.Checkbox(label="compare all models (slow)"),
     ],
