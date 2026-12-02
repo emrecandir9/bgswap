@@ -4,9 +4,9 @@ Give it a photo of a person or a product and a hex colour. It returns the same p
 
 A live demo runs at [huggingface.co/spaces/emrecandir9/bgswap](https://huggingface.co/spaces/emrecandir9/bgswap), with nothing to install. It uses Hugging Face's free shared GPU (ZeroGPU), so each visitor gets a few minutes of GPU time per day, at about a second per photo.
 
-![three photos before and after: a bag keeping its floor shadow, a dress keeping its wall shadow, and flyaway hair](docs/images/hero.jpg)
+![three photos before and after: a bag on soft blue, flyaway hair on soft purple, and a full-body model on soft red](docs/images/hero.jpg)
 
-Original and result for three sample photos, each labelled with its flags. The bag keeps its floor shadow (method A), the dress keeps its wall and floor shadow (method B), and the flyaway hair keeps its fine strands.
+Original and result for three sample photos, each labelled with its flags. The bag keeps its floor shadow (method A), the flyaway hair keeps its fine strands, and the model keeps her shadow on the studio floor (method B).
 
 ## Run it
 
