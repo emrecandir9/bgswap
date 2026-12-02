@@ -4,9 +4,9 @@ Give it a photo of a person or a product and a hex colour. It returns the same p
 
 A live demo runs at [huggingface.co/spaces/emrecandir9/bgswap](https://huggingface.co/spaces/emrecandir9/bgswap), with nothing to install. It uses Hugging Face's free shared GPU (ZeroGPU), so each visitor gets a few minutes of GPU time per day, at about a second per photo.
 
-![two photos before and after: a denim flat lay moved onto red and a man in a white shirt moved onto blue](docs/images/hero.jpg)
+![three photos before and after: a full-body model on red, a man in a white shirt on purple, and four glass bottles on blue](docs/images/hero.jpg)
 
-Original and result for two sample photos, both with `--shadows ratio`. The denim flat lay keeps the soft shadows under the jeans and jacket, and the white shirt is cut out cleanly from a white backdrop.
+Original and result for three sample photos, each labelled with its flags. The model keeps her shadow on the studio floor (method B), the white shirt is cut out cleanly from a white backdrop, and the glass bottles keep their long cast shadows (method A), though the coloured light in those shadows turns grey.
 
 ## Run it
 
