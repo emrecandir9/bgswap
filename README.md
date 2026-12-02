@@ -2,6 +2,8 @@
 
 Give it a photo of a person or a product and a hex colour. It returns the same photo on a flat background of that colour, and can keep the subject's shadow.
 
+**Try it in the browser, nothing to install:** [huggingface.co/spaces/emrecandir9/bgswap](https://huggingface.co/spaces/emrecandir9/bgswap). It runs on Hugging Face's free shared GPU (ZeroGPU), so each visitor gets a small daily allowance: a few minutes, about a second per photo.
+
 ![shadow methods on the jar photo](docs/images/shadows_jar.jpg)
 
 ## Run it
@@ -46,7 +48,7 @@ uv run bgswap photo.jpg -c "#fff" --compare             # every model side by si
 
 A file that can't be opened is reported and skipped, and the other files still run. A bad colour, model, device, strength or output extension stops before anything loads.
 
-A small web page does the same with a colour picker and examples:
+A small web page does the same with a colour picker and examples. It's the page behind the [online demo](https://huggingface.co/spaces/emrecandir9/bgswap) (how the Space is built: [space/README.md](space/README.md)). To run it locally:
 
 ```bash
 uv run --group demo python scripts/demo.py     # then open http://127.0.0.1:7860

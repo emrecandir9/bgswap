@@ -15,7 +15,7 @@ short_description: Put a person or product on a flat colour background
 
 Upload a photo of a person or a product, pick a colour, and get the same photo on a flat background of that colour. It can also keep the subject's shadow.
 
-This Space runs on ZeroGPU, Hugging Face's shared free GPU: a GPU is attached only while a photo is processed. Hugging Face gives every visitor a small daily GPU allowance (enough for dozens of photos). BiRefNet and the shadow model are loaded at start-up; the other models download on first use, so their first run is slower.
+This Space runs on ZeroGPU, Hugging Face's shared free GPU: a GPU is attached only while a photo is processed. Hugging Face gives every visitor a small daily GPU allowance (enough for dozens of photos). All models are loaded at start-up, so each photo takes about a second of GPU time.
 
 Code, tests, benchmark and write-up: https://github.com/emrecandir9/bgswap
 

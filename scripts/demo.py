@@ -21,8 +21,9 @@ if ON_SPACE:
     import spaces
 
     GPU = spaces.GPU
-    # ZeroGPU wants models placed on cuda at startup; the other models load on first use.
-    get_model("birefnet", "cuda")
+    # Load every model at startup. A download inside a @GPU call would use up the visitor's GPU time.
+    for name in MODELS:
+        get_model(name, "cuda")
     _clipseg("cuda")
 else:
     def GPU(**_):  # no-op off the Space
@@ -41,8 +42,9 @@ def _hex(color: str) -> str:
 
 
 def _gpu_seconds(image, color, model, shadows, strength, all_models):
-    """GPU time to reserve per call: comparing loads and runs all five models."""
-    return 180 if all_models else 60
+    """GPU time to reserve per call (models are already loaded). ZeroGPU refuses a call when the
+    reservation is more than the visitor's remaining daily time, so keep it small."""
+    return 40 if all_models else 20
 
 
 @GPU(duration=_gpu_seconds)
