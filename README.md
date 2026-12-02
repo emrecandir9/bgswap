@@ -202,6 +202,6 @@ docs/          design.md, plan.md, ai-usage.md, benchmark.md
 
 ## Time and AI usage
 
-**Hours spent:** about 2 hours for planning and building with Claude Code. After that I review everything it built and change what I need to; that time is not included yet.
+**Hours spent:** about 4 hours in total, including planning, building with Claude Code, and reviewing the results.
 
 I built this with Claude Code (Claude Opus). It asked me questions to settle the design, wrote the design doc and the plan, then wrote the code test-first. I approved each step and every commit. Gemini (Gemini 4 Neon, through the `agy` CLI) reviewed the finished code. Claude checked each of its 15 findings against the code. It fixed 8 with tests written first and rejected the rest, with reasons. A fresh Claude reviewer then read the whole branch. Its findings led to more honest reporting, a pinned model revision, and later the benchmark and the soft shadow edges. Details are in [docs/ai-usage.md](docs/ai-usage.md).
