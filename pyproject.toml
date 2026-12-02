@@ -31,6 +31,9 @@ build-backend = "hatchling.build"
 packages = ["src/bgswap"]
 
 [dependency-groups]
+demo = [
+    "gradio>=6.33.0",
+]
 dev = [
     "ipykernel>=7.4.0",
     "matplotlib>=3.11.2",
