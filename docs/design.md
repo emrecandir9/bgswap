@@ -2,7 +2,7 @@
 
 Date: 2026-12-01 · Deadline: 2026-12-03 · Task 1 of the Modelia AI internship coding challenge
 
-This is the design as written before any code. Some of it changed during the build (the shadow model, the background fit, and the benchmark and web demo that were first non-goals). The README's [Decisions](../README.md#decisions) section lists each change.
+This is the design as written before any code. Some of it changed during the build (the shadow model, the background fit, and the benchmark and web demo that were first non-goals). [decisions.md](decisions.md) lists each change.
 
 ## 1. Intent and why
 
