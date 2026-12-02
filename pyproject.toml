@@ -8,8 +8,8 @@ dependencies = [
     "numpy",
     "pillow>=10.1",  # ImageFont.load_default(size=...)
     "opencv-python-headless",
-    "torch>=2.15.0",
-    "torchvision>=0.29.2",
+    "torch>=2.13.0",  # 2.13 is the newest ZeroGPU supports (Hugging Face Space); tested on 2.13 and 2.15
+    "torchvision>=0.28.0",
     "transformers>=5.25.0",
     "timm>=1.0.31",
     "kornia>=0.9.2",
