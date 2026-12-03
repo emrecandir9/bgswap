@@ -114,6 +114,10 @@ def main() -> None:
           "Training overlap (from the model cards): BiRefNet was trained on DIS5K's training split and validated on its "
           "test splits; BEN2 on DIS5K plus a private set; ISNet comes from the DIS5K authors; BiRefNet-matting was trained "
           "on P3M-10K's training split. Only test splits are used here, but in-domain models have an advantage.\n",
+          "Data: DIS5K (Qin et al., \"Highly Accurate Dichotomous Image Segmentation\", ECCV 2022) and P3M-10K "
+          "(Li et al., \"Privacy-Preserving Portrait Matting\", ACM MM 2021), read from the Hugging Face mirrors "
+          "`nobg/DIS5K` and `nobg/P3M-10K` at pinned revisions. Both are research datasets. The test images in the "
+          "figures below are shown for evaluation only, under the datasets' terms.\n",
           "## All splits\n", table(None), ""]
     md.append("| model | median seconds per image |\n|---|---|")
     md += [f"| {m} | {np.median([r['seconds'] for r in rows if r['model'] == m]):.2f} |" for m in names]
@@ -124,10 +128,10 @@ def main() -> None:
             img, gt = next((im, g) for i, im, g in items if i == worst["image"])
             fig, axes = plt.subplots(1, len(names) + 2, figsize=(2.6 * (len(names) + 2), 3))
             axes[0].imshow(img); axes[0].set_title("image", fontsize=9)
-            axes[1].imshow(thumb(gt), cmap="gray"); axes[1].set_title("ground truth", fontsize=9)
+            axes[1].imshow(thumb(gt), cmap="gray", vmin=0, vmax=255); axes[1].set_title("ground truth", fontsize=9)
             for ax, m in zip(axes[2:], names):
                 r = next(r for r in rows if r["split"] == split and r["image"] == worst["image"] and r["model"] == m)
-                ax.imshow(preds[(split, worst["image"], m)], cmap="gray")
+                ax.imshow(preds[(split, worst["image"], m)], cmap="gray", vmin=0, vmax=255)
                 ax.set_title(f"{m}\nMAE {r['mae']:.3f}", fontsize=9)
             for ax in axes:
                 ax.axis("off")

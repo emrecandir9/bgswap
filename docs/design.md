@@ -26,9 +26,9 @@ The spec, quoted in full from the challenge email:
 
 Submission: reply to the email with the repo link by **December 3**, and note roughly how many hours were spent and how AI tools were used. A 45-minute call follows: present the work, then make a small change to the code together.
 
-So the target is a tool that runs from one command, reports where it fails, and has a visible trail of decisions. Polish matters less than these. In the follow-up call I present the work and change the code live, so the code has to stay small and easy to change.
+So the target is a tool that runs from one command, reports where it fails, and has a visible trail of decisions. Polish matters less than these. The code also has to stay small and easy to change, since the follow-up call includes a live change.
 
-## 2. Goals, non-goals, anti-goals
+## 2. Goals and scope
 
 **Goals**
 - A CLI that runs from one command with `uv` on macOS (Apple GPU), Linux (CUDA) or CPU only.
@@ -38,14 +38,14 @@ So the target is a tool that runs from one command, reports where it fails, and 
 - README with the one-command run, decisions, results summary, hours spent, and AI usage.
 - Small, meaningful commits from the first one.
 
-**Non-goals**
+**Out of scope**
 - Web API, web UI, Docker.
 - Training or fine-tuning any model.
 - A quantitative benchmark with ground-truth masks (listed under "next steps" in the README).
 - Background images or gradients. Flat colour only, as the spec says.
 - Video.
 
-**Anti-goals** (these would count as failure even if it technically works)
+**What would count as failure**, even if the tool runs
 - The reviewer's one command fails: a gated model, a manual weight download, or a Mac-only path.
 - Shadows that add dark smudges where there was no shadow (texture mistaken for shadow) with no warning.
 - Fake shadows drawn from the mask, presented as "kept" shadows.
@@ -71,7 +71,7 @@ So the target is a tool that runs from one command, reports where it fails, and 
 |---|---|---|---|
 | A | **Ratio method.** Estimate the clean, shadow-free background and divide the photo by it. Darker means shadow. | No extra model, physically sensible (a shadow is blocked light, so it multiplies). Weak on busy or textured backgrounds. | **Built, default.** |
 | B | **Shadow-detection model** (SILT, fallback SDDNet) finds *where* the shadow is; A's ratio gives *how dark*. | More robust on textured backgrounds. Research code, extra weights, may break on a Mac. | **Built, time-boxed to ~3 h.** If it can't run cleanly, it becomes a documented negative result and the tool ships with A. |
-| C | Draw a drop shadow from the mask. | Reliable, but it invents a shadow instead of keeping the real one. | **Rejected.** Mentioned in the README. |
+| (rejected) | Draw a drop shadow from the mask. | Reliable, but it invents a shadow instead of keeping the real one. | **Rejected.** Mentioned in the README. |
 
 I chose to build both A and B.
 

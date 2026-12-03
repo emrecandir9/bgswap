@@ -18,7 +18,7 @@ If the backdrop is not plain (a street, a room), the polynomial cannot describe 
 
 ## Method B, model (`--shadows model`)
 
-The same darkness map, multiplied by a shadow probability from [CLIPSeg](https://huggingface.co/CIDAS/clipseg-rd64-refined) prompted with "a shadow". CLIPSeg says where the shadow is and the ratio says how dark it is. This stops dark objects from being kept as shadow, such as the spilled powder next to the jar. Because B exists for harder scenes, a busy backdrop only gives a warning and B carries on.
+The same darkness map, multiplied by a shadow probability from [CLIPSeg](https://huggingface.co/CIDAS/clipseg-rd64-refined) prompted with "a shadow". The probability is ramped linearly from 0 at `PROB_LOW` (0.1) to 1 at `PROB_HIGH` (0.4). CLIPSeg decides where the shadow is, and the ratio sets how dark it is. This stops dark objects from being kept as shadow, such as the spilled powder next to the jar. Because B exists for harder scenes, a busy backdrop only gives a warning and B carries on.
 
 CLIPSeg's raw map shows its 16 px patch grid, so it is blurred before use to avoid blocky shadow edges.
 
@@ -58,7 +58,7 @@ On the 11 photos with a shadow or a tricky background:
 
 - A worked on plain, light backdrops: cleanly on the bag, with flaws on the plant box and the full-body studio shot. It correctly refused the busy street and the dark scenes.
 - B also handled the wall-and-floor dress photo and the flyaway hair photo, which A skipped, and fixed the jar.
-- C gave the sharpest outlines, but by eye it rated good on 1 photo, flawed on 9 and failed on 1, against B's 6 / 4 / 1. It also marks dark things that are not shadows (powder grains, the wall-floor rail), and it misses soft, low-contrast shadows (the cloth behind the flyaway hair, the bag). B stays the recommended model method. C suits hard shadows on plain floors, where its sharper edges show.
+- C gave the sharpest outlines, but by eye it rated good on 1 photo, flawed on 9 and failed on 1, against B's 6 / 4 / 1. It also marks dark things that are not shadows (powder grains, the wall-floor rail), and it misses soft, low-contrast shadows (the cloth behind the flyaway hair, the bag). B stays the recommended choice. C suits hard shadows on plain floors, where its sharper edges show.
 
 The per-image table is in sections 3 and 4 of [the results notebook](../notebooks/results.ipynb).
 

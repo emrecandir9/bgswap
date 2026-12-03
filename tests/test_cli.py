@@ -157,3 +157,51 @@ def test_cli_bad_choice_exits_before_running(fake_model, tmp_path, flags):
 def test_cli_models_list_allows_spaces(fake_model, tmp_path):
     p = _save(tmp_path)
     assert main([str(p), "-c", "#fff", "--compare", "--models", "fake, fake"]) == 0
+
+
+def test_unknown_shadow_method_raises_before_running(empty_model):
+    with pytest.raises(ValueError, match="shadow"):
+        change_background(_img(), "#1e90ff", model="empty", shadows="typo")
+
+
+def test_cli_shadow_strength_not_a_number(tmp_path, capsys):
+    with pytest.raises(SystemExit) as e:
+        main([str(_save(tmp_path)), "-c", "#fff", "--shadow-strength", "abc"])
+    assert e.value.code == 2
+    assert "between 0 and 1" in capsys.readouterr().err
+
+
+def test_cli_several_inputs_need_a_folder(fake_model, tmp_path):
+    a, b = _save(tmp_path, "a.png"), _save(tmp_path, "b.png")
+    with pytest.raises(SystemExit) as e:
+        main([str(a), str(b), "-c", "#fff", "-m", "fake", "-o", str(tmp_path / "out.png")])
+    assert e.value.code == 2
+
+
+def test_cli_folder_name_with_a_dot(fake_model, tmp_path):
+    p = _save(tmp_path)
+    assert main([str(p), "-c", "#fff", "-m", "fake", "-o", str(tmp_path / "run.v1") + "/"]) == 0
+    assert (tmp_path / "run.v1" / "x_bg.png").exists()
+
+
+def test_cli_read_only_output_extension(tmp_path):
+    with pytest.raises(SystemExit) as e:
+        main([str(_save(tmp_path)), "-c", "#fff", "-o", str(tmp_path / "r.psd")])
+    assert e.value.code == 2
+
+
+def test_cli_compare_prints_load_warnings(fake_model, tmp_path, capsys):
+    p = tmp_path / "t.png"
+    Image.new("RGBA", (20, 20), (255, 0, 0, 128)).save(p)
+    assert main([str(p), "-c", "#fff", "--compare", "--models", "fake"]) == 0
+    assert "transparency" in capsys.readouterr().err
+
+
+def test_cli_unavailable_device(tmp_path, monkeypatch, capsys):
+    import torch
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    with pytest.raises(SystemExit) as e:
+        main([str(_save(tmp_path)), "-c", "#fff", "--device", "cuda"])
+    assert e.value.code == 2
+    assert "not available" in capsys.readouterr().err

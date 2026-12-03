@@ -6,7 +6,7 @@ A live demo runs at [huggingface.co/spaces/emrecandir9/bgswap](https://huggingfa
 
 ![three photos before and after: a full-body model on red, a man in a white shirt on purple, and four glass bottles on blue](docs/images/hero.jpg)
 
-Original and result for three sample photos, each labelled with its flags. The model keeps her shadow on the studio floor (method B), the white shirt is cut out cleanly from a white backdrop, and the glass bottles keep their long cast shadows (method A), though the coloured light in those shadows turns grey.
+Original and result for three sample photos, each labelled with its flags. The model keeps her shadow on the studio floor (`--shadows model`), the white shirt is cut out cleanly from a white backdrop, and the glass bottles keep their long cast shadows (`--shadows ratio`), though the coloured light in those shadows turns grey.
 
 ## Run it
 
@@ -49,7 +49,7 @@ uv run bgswap photo.jpg -c "#fff" --compare             # every model side by si
 | `--device` | `auto` (default), `cuda`, `mps` or `cpu`. ISNet always runs on the CPU (ONNX Runtime) |
 | `-o, --output` | output file (one input) or folder. A path without an extension is a folder. The format follows the extension (`.png`, `.jpg`, ...) |
 
-A file that can't be opened is reported and skipped, and the other files still run. A bad colour, model, device, strength or output extension stops before anything loads.
+A file that can't be opened is reported and skipped, and the other files still run. A bad colour, model, device (including one this machine doesn't have), strength or output path stops before anything loads. With several inputs, `-o` must be a folder.
 
 From Python:
 
@@ -75,7 +75,7 @@ uv run --group demo python scripts/demo.py     # then open http://127.0.0.1:7860
 There are three shadow methods:
 
 - **A (`ratio`)** fits a smooth surface to the backdrop and needs no extra model. It is exact on plain, light backdrops and keeps no shadow, with a warning, when the backdrop is busy.
-- **B (`model`)** also uses CLIPSeg, prompted with "a shadow", so dark objects are not mistaken for shadow, and it copes with darker or split backdrops. This is the one to try first when A is not enough.
+- **B (`model`)** adds CLIPSeg, prompted with "a shadow", to decide which dark areas are shadow. Dark objects are not kept, and it copes with darker or split backdrops. Try it first when A is not enough.
 - **C (`fdrnet`)** works like B but uses [FDRNet](https://github.com/rayleizhu/FDRNet), a model trained only to detect shadows. It gives sharper shadow outlines, but on the samples it kept more dark things that are not shadows and missed soft shadows, so it rated below B.
 
 The details, tuned constants and per-photo results are in [docs/shadows.md](docs/shadows.md).
@@ -90,13 +90,13 @@ The full results are in [notebooks/results.ipynb](notebooks/results.ipynb), save
 
 | model | good / flawed / failed (15 images) | median seconds per image (M5) |
 |---|---|---|
-| birefnet (default) | 11 / 4 / 0 | 1.31 |
-| inspyrenet | 11 / 4 / 0 | 1.10 |
-| birefnet-matting | 10 / 4 / 1 | 1.39 |
-| ben2 | 10 / 5 / 0 | 1.30 |
-| isnet | 7 / 5 / 3 | 0.91 |
+| birefnet (default) | 11 / 4 / 0 | 1.67 |
+| inspyrenet | 11 / 4 / 0 | 2.08 |
+| birefnet-matting | 10 / 4 / 1 | 3.95 |
+| ben2 | 10 / 5 / 0 | 2.90 |
+| isnet | 7 / 5 / 3 | 1.21 |
 
-Times vary between runs on this laptop by up to about 30%, but the order stays the same.
+The times are from the notebook's last full run. They vary a lot between runs on this laptop, and in earlier runs InSPyReNet was faster than BiRefNet. Only ISNet is reliably the fastest.
 
 Fifteen photos are too few to measure accuracy, so `uv run python scripts/benchmark.py` also scores every model against ground-truth masks on 75 images from three public test sets: DIS5K TE1 (simple objects), DIS5K TE4 (complex shapes) and P3M-500-NP (portraits). It downloads about 1.4 GB of test data into the Hugging Face cache. Per-set tables are in [docs/benchmark.md](docs/benchmark.md).
 
@@ -110,11 +110,11 @@ Fifteen photos are too few to measure accuracy, so `uv run python scripts/benchm
 
 MAE is the mean alpha error over the whole image, IoU is the mask overlap, and edge MAE is the error only near the true outline and on soft pixels.
 
-![models on glass](docs/images/compare_glass.jpg)
+![the five models on the glass bottle photo; only birefnet-matting makes the glass see-through](docs/images/compare_glass.jpg)
 
 - BiRefNet tied for first by eye and scored best in the benchmark, so it stays the default. Its object scores are somewhat optimistic, because it was trained on DIS5K's training split.
 - BiRefNet-matting is the only model that makes glass see-through (above), but it also makes solid objects partly transparent, so it scores worst overall.
-- InSPyReNet is the fastest strong model, with softer edges. BEN2 was the only one to keep the chair under a seated model. ISNet is the weak baseline.
+- InSPyReNet ties BiRefNet by eye, with softer edges. BEN2 was the only strong model to keep the chair under a seated model (ISNet kept it too, with a stray streak). ISNet is the weak baseline.
 
 ## Known failures
 
@@ -131,9 +131,9 @@ The full list, with the photos involved, is in [docs/shadows.md](docs/shadows.md
 ## Decisions
 
 - A CLI plus a results notebook, because the CLI runs in one command and the notebook shows the comparison.
-- Five models behind one registry, each a single loader function, loaded only when used. The models are MIT licensed, and of the shadow models CLIPSeg is Apache-2.0 and FDRNet is MIT. RMBG-2.0 is left out because it is gated and non-commercial.
-- Three shadow methods, all kept, because none wins on every photo. B is the recommended model method.
-- When the backdrop is too busy, method A keeps no shadow instead of guessing, so you get a clean cut-out instead of a smear.
+- Five models behind one registry, each a single loader function, loaded only when used. BiRefNet, BEN2 and InSPyReNet are MIT licensed and the ISNet weights are Apache-2.0. Of the shadow models, CLIPSeg is Apache-2.0 and FDRNet is MIT. RMBG-2.0 is left out because it is gated and non-commercial.
+- Three shadow methods, all kept, because none wins on every photo. B is the one to use when A is not enough.
+- On a busy backdrop method A drops the shadow and prints a warning. A clean cut-out is better than a grey smear.
 - BiRefNet's remote model code is pinned to the revision I tested.
 
 The reasoning, the benchmark caveats and what changed during the build are in [docs/decisions.md](docs/decisions.md). The original design is in [docs/design.md](docs/design.md).
@@ -163,8 +163,12 @@ docs/          decisions, shadow details, benchmark, original design and plan, A
 - Combine B and C: CLIPSeg's map to decide which regions are shadow, FDRNet's for their sharp edges. Spotlit scenes still need a different approach.
 - Keep shadow colour for tinted glass, by taking the ratio per colour channel instead of on brightness.
 
+## Licence
+
+MIT, see [LICENSE](LICENSE). The sample photos, model weights and benchmark data keep their own licences and terms: [samples/CREDITS.md](samples/CREDITS.md), the Decisions section above and [docs/benchmark.md](docs/benchmark.md).
+
 ## Time and AI usage
 
-**Hours spent:** about 4 hours in total, including planning, building with Claude Code, and reviewing the results.
+**Hours spent:** about 6 hours over two days: 4 on the core tool (planning, building with Claude Code and reviewing the results) and 2 on the extras (benchmark, online demo and shadow method C).
 
-I built this with Claude Code (Claude Opus). It asked me questions to settle the design, wrote the design doc and the plan, then wrote the code test-first. I approved each step and every commit. Gemini (Gemini 4 Neon, through the `agy` CLI) reviewed the finished code. Claude checked each of its 15 findings against the code. It fixed 8 with tests written first and rejected the rest, with reasons. A separate Claude reviewer that had not seen the work then read the whole branch. Its findings corrected two inaccurate claims in this README and led to pinning BiRefNet's model code. After that I added the benchmark, the soft shadow edges, the demo and shadow method C (FDRNet). Details are in [docs/ai-usage.md](docs/ai-usage.md).
+I built this with Claude Code (Claude Opus). It asked me questions to settle the design, wrote the design doc and the plan, and then wrote the code test-first, with my approval at each step and on every commit. When the core tool worked, Gemini (Gemini 4 Neon, through the `agy` CLI) reviewed the code. Claude checked its 15 findings against the code, fixed 8 of them with tests written first and rejected the rest with reasons. A second, fresh Claude reviewer then read the whole branch, which corrected two claims in this README and led to pinning BiRefNet's model code. After that I added the benchmark, soft shadow edges, the demo and shadow method C (FDRNet). Details are in [docs/ai-usage.md](docs/ai-usage.md).

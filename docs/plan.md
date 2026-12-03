@@ -1,6 +1,6 @@
 # bgswap Implementation Plan
 
-The task-by-task build plan Claude Code wrote from [design.md](design.md) and followed, one commit per task after my approval. It is kept as written, so file names and some details differ from the final code; [decisions.md](decisions.md) lists what changed.
+The task-by-task build plan Claude Code wrote from [design.md](design.md) and followed, one commit per task after my approval. It is kept as written, so file names and some details differ from the final code; [decisions.md](decisions.md) lists what changed. The checkboxes are left as written: every task was done, and Task 6 used CLIPSeg instead of SILT.
 
 **Goal:** A CLI (`uv run bgswap photo.jpg --color "#1e90ff"`) that puts a person or product on a flat hex-colour background. It has a choice of segmentation models, a side-by-side compare mode, and two ways to keep the subject's shadow, plus a results notebook.
 

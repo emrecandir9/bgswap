@@ -7,7 +7,7 @@ from PIL import Image, UnidentifiedImageError
 
 from .compare import compare
 from .core import change_background, load_image, parse_color
-from .models import MODELS
+from .models import MODELS, get_device
 
 
 def _colour(s: str) -> str:
@@ -19,7 +19,10 @@ def _colour(s: str) -> str:
 
 
 def _strength(s: str) -> float:
-    v = float(s)
+    try:
+        v = float(s)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"must be a number between 0 and 1, got {s!r}")
     if not 0 <= v <= 1:
         raise argparse.ArgumentTypeError(f"must be between 0 and 1, got {s}")
     return v
@@ -39,14 +42,15 @@ def _parser() -> argparse.ArgumentParser:
     return p
 
 
-def _output_path(src: Path, output: str | None, many: bool, suffix: str) -> Path:
+def _is_folder(output: str) -> bool:
+    return output.endswith(("/", "\\")) or Path(output).is_dir() or not Path(output).suffix
+
+
+def _output_path(src: Path, output: str | None, suffix: str) -> Path:
     name = f"{src.stem}{suffix}.png"
     if output is None:
         return src.with_name(name)
-    out = Path(output)
-    if many or output.endswith(("/", "\\")) or out.is_dir() or not out.suffix:
-        return out / name
-    return out
+    return Path(output) / name if _is_folder(output) else Path(output)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -56,10 +60,16 @@ def main(argv: list[str] | None = None) -> int:
     for n in names or []:
         if n not in MODELS:
             parser.error(f"unknown model {n!r} in --models; choose from {', '.join(MODELS)}")
-    suffix = Path(args.output).suffix.lower() if args.output else ""
-    if suffix and suffix not in Image.registered_extensions():
-        parser.error(f"unknown output extension {suffix!r}; use .png or .jpg")
-    many = len(args.inputs) > 1
+    if args.output and not _is_folder(args.output):
+        if len(args.inputs) > 1:
+            parser.error("-o must be a folder when there are several inputs")
+        suffix = Path(args.output).suffix.lower()
+        if Image.registered_extensions().get(suffix) not in Image.SAVE:
+            parser.error(f"unknown output extension {suffix!r}; use .png or .jpg")
+    try:
+        get_device(args.device)
+    except ValueError as e:
+        parser.error(str(e))
     code = 0
     for src in args.inputs:
         try:
@@ -69,19 +79,22 @@ def main(argv: list[str] | None = None) -> int:
             code = 1
             continue
 
+        for w in notes:
+            print(f"warning: {src.name}: {w}", file=sys.stderr)
+
         if args.compare:
             grid = compare(image, args.color, args.shadows, args.shadow_strength, args.device, names)
-            dst = _output_path(src, args.output, many, "_compare")
+            dst = _output_path(src, args.output, "_compare")
             dst.parent.mkdir(parents=True, exist_ok=True)
             grid.save(dst)
             print(f"wrote {dst}")
             continue
 
         res = change_background(image, args.color, args.model, args.shadows, args.shadow_strength, args.device)
-        for w in notes + res.info["warnings"]:
+        for w in res.info["warnings"]:
             print(f"warning: {src.name}: {w}", file=sys.stderr)
 
-        dst = _output_path(src, args.output, many, "_bg")
+        dst = _output_path(src, args.output, "_bg")
         dst.parent.mkdir(parents=True, exist_ok=True)
         res.image.save(dst)  # PIL picks PNG or JPEG from the extension
         i = res.info

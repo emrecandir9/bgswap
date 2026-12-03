@@ -19,10 +19,12 @@ Predictor = Callable[[Image.Image], np.ndarray]
 
 
 def get_device(name: str = "auto") -> str:
-    if name != "auto":
-        return name
     import torch
 
+    if name in ("cuda", "mps") and not (torch.cuda if name == "cuda" else torch.backends.mps).is_available():
+        raise ValueError(f"device {name!r} is not available on this machine")
+    if name != "auto":
+        return name
     if torch.cuda.is_available():
         return "cuda"
     if torch.backends.mps.is_available():
@@ -93,9 +95,9 @@ def _inspyrenet(device: str) -> Predictor:
 
 
 def _isnet(device: str) -> Predictor:
-    import rembg  # ONNX runtime; picks its own CPU/GPU provider
+    import rembg  # ONNX Runtime, kept on the CPU whatever --device says
 
-    session = rembg.new_session("isnet-general-use")
+    session = rembg.new_session("isnet-general-use", providers=["CPUExecutionProvider"])
 
     def predict(img: Image.Image) -> np.ndarray:
         mask = rembg.remove(img.convert("RGB"), session=session, only_mask=True)

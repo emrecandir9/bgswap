@@ -88,6 +88,8 @@ def change_background(
     rgb_color = parse_color(color)
     if not 0 <= shadow_strength <= 1:
         raise ValueError(f"shadow_strength must be between 0 and 1, got {shadow_strength}")
+    if shadows not in ("none", "ratio", "model", "fdrnet"):
+        raise ValueError(f"unknown shadow method {shadows!r}")
     image, warnings = load_image(image)
 
     device = get_device(device)
